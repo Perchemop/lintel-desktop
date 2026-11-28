@@ -3,7 +3,7 @@
 **Audit date:** 2026-11-29
 **Method:** Clean-room behavioral summaries from public documentation only; every claim cites source product + public URL. No proprietary reverse-engineering, no pixel-copying, no internals exposure.
 **Scope:** 2D architectural floor-plan CAD (Rust/egui). 2D restriction enforced: no 3D, no WASM/web, no plugin architecture, no real-time collaboration.
-**Source inventory:** `/home/leonardolscinto/lintel/docs/capability-inventory.md` (CAP-001 through CAP-135, all "implemented" through v0.19.0). Cross-referenced against existing research files in `/home/leonardolscinto/lintel/docs/research/`.
+**Source inventory:** `docs/capability-inventory.md` (CAP-001 through CAP-135, all "implemented" through v0.19.0). Cross-referenced against existing research files in `docs/research/`.
 
 ---
 ## Section 1 — Snapping and Inferencing
@@ -137,4 +137,4 @@
 12. Audit findings merge duplicates across all 8 research notes; each of the 25 candidates ranked once by impact/effort-ratio.
 13. No proposed candidate overlaps existing CAP-001 through CAP-135; all 25 gaps genuinely absent from Lintel v0.19.0.
 14. Release documentation format satisfies guide §6.4 release notes standard with detailed per-release metrics.
-15. Audit file path: /tmp/opencode/lintel-research/inspiration-gap-audit.md
+15. Audit file path: `docs/research/inspiration-gap-audit-2026-11.md`
