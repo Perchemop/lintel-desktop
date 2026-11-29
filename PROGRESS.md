@@ -714,3 +714,8 @@ Readiness % (v0.1.0): **100% — shipped.**
 ## Research batch (2026-11-28)
 
 - 8 inspiration deep-dive notes + inspiration gap audit (25 ranked candidates) landed via PR #92, CI run 46251364858 as evidence
+
+## Research audit landing (2026-11-29)
+
+- Corrected inspiration-gap-audit (v0.22.0 / 135-CAP version, CAP-136–160 TOP-25) landed via PR #93, CI run 46254775957 as evidence
+- Human gate §2.3 approved: three recommended slices (Layer states+groups, Dynamic blocks, Annotative dimensions+baseline/continued) may proceed to tickets
