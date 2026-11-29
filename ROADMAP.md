@@ -478,6 +478,11 @@ run ID 46141818194 (all checks green: check, contrast-test, kittest, pr-author-i
 Research batch (8 inspiration notes + gap audit) landed via PR #92 merge (squash),
 run ID 46251364858 (all checks green: check, contrast-test, kittest, pr-author-is-dev, build-matrix ×3).
 
+Corrected inspiration-gap-audit (v0.22.0 / 135-CAP version, CAP-136–160 TOP-25) landed via PR #93,
+run ID 46254775957. Human gate §2.3 approved (2026-11-29): three recommended slices
+(Layer states+groups CAP-138/139, Dynamic blocks CAP-137, Annotative dimensions+baseline/continued CAP-140/141)
+may proceed to tickets.
+
 | ID | Capability | Done |
 |---|-----------|------|
 | T-220 | Add egui_dock dependency and DockState to AppState | ✓ |
@@ -508,9 +513,17 @@ run ID 46251364858 (all checks green: check, contrast-test, kittest, pr-author-i
 
 ## v0.22.0+ — Next Feature Milestone (Planning)
 
-**Status:** Planning — determine scope for after v0.22.0 release.
+**Status:** Planning — next three slices approved via human gate §2.3 (2026-11-29).
 
-Candidates from the backlog:
+### Approved Slices (from corrected inspiration-gap-audit)
+
+| Slice | CAPs | Capability | Effort | Rationale |
+|-------|------|------------|--------|-----------|
+| 1 | CAP-138–139 | Layer states + layer groups | Medium/Medium | Foundational for complex drawing management; builds on existing CAP-089 layer infrastructure |
+| 2 | CAP-137 | Dynamic blocks / parametric blocks with grips | High/High | Core block functionality expansion; table-stakes differentiator per AutoCAD competitive analysis |
+| 3 | CAP-140–141 | Annotation scaling + annotative dimensions + baseline/continued dimensions | High/Medium | Paper-space essentials; architectural reviewers expect these |
+
+### Remaining Candidates from Backlog
 
 | ID | Capability | Notes |
 |---|-----------|------|
@@ -521,8 +534,6 @@ Candidates from the backlog:
 | CAP-??? | On-canvas hints | Separate roadmap track |
 | CAP-??? | 3D/structural/IFC track | Separate roadmap track |
 
-**Decision needed:** Choose next vertical slice scope after v0.22.0 ships. Options:
-1. **v0.23.0** — Feature slice from unscheduled list
-2. **v1.0.0** — First stable major release with all current features
+**Decision needed:** Choose v0.23.0 scope — implement approved slices sequentially or batch. v1.0.0 remains the first stable major release with all current features.
 
-**Readiness:** 0% — awaiting v0.22.0 completion and scope decision.
+**Readiness:** 0% — awaiting v0.22.0 release tag; approved slices ready for ticket creation via `/to-tickets`.
