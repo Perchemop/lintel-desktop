@@ -709,4 +709,8 @@ Readiness % (v0.1.0): **100% — shipped.**
 
 ## Process feedback
 
-- No friction logged this session.- research batch (8 deep-dive notes) + inspiration gap audit (25 ranked candidates) landed in this PR, with CI run 46187583285 as evidence
+- No friction logged this session.
+
+## Research batch (2026-11-28)
+
+- 8 inspiration deep-dive notes + inspiration gap audit (25 ranked candidates) landed via PR #92, CI run 46251364858 as evidence

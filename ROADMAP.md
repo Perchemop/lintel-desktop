@@ -475,6 +475,9 @@ serde/serde_json T-225, SPEC→spec() migration enabling runtime theme switching
 CI evidence: PR #90 merge commit `e6020a2` (`check` + `build-matrix` on Linux/macOS/Windows),
 run ID 46141818194 (all checks green: check, contrast-test, kittest, pr-author-is-dev, build-matrix).
 
+Research batch (8 inspiration notes + gap audit) landed via PR #92 merge (squash),
+run ID 46251364858 (all checks green: check, contrast-test, kittest, pr-author-is-dev, build-matrix ×3).
+
 | ID | Capability | Done |
 |---|-----------|------|
 | T-220 | Add egui_dock dependency and DockState to AppState | ✓ |
