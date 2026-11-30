@@ -229,6 +229,18 @@ pub enum Command {
     FlipBlockInstance {
         block_instance_id: BlockId,
     },
+    GripBlockInstance {
+        block_instance_id: BlockId,
+        grip_index: usize,
+    },
+    MoveBlockInstanceGrip {
+        block_instance_id: BlockId,
+        grip_index: usize,
+        delta: Point2,
+    },
+    ReleaseBlockInstanceGrip {
+        block_instance_id: BlockId,
+    },
 }
 
 /// What a successful command created, so the UI can select it.
