@@ -36,11 +36,7 @@ pub fn layers_panel(ui: &mut egui::Ui, app: &mut crate::LintelApp, _now: i64) {
                     ui.checkbox(&mut vis, "");
                     ui.label(if vis { "✓" } else { "☐" });
                     ui.label(if *locked { "🔒" } else { "—" });
-                    // Colour swatch placeholder
-                    ui.label(format!(
-                        "#{:02X}{:02X}{:02X}",
-                        136, 136, 136
-                    ));
+                    ui.label(format!("#{:02X}{:02X}{:02X}", 136, 136, 136));
                 });
             }
         }

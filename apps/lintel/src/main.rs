@@ -677,14 +677,15 @@ impl LintelApp {
         }
     }
 
-    /// Write the current theme mode and panel visibility to the user's
-    /// settings file (v0.22.1, T-225). Called after every settings-affecting
+    /// Write the current theme mode, panel visibility and layer states to the user's
+    /// settings file (v0.22.1, T-225/T-227). Called after every settings-affecting
     /// mutation. A failure is logged to the status bar area only — a full
     /// disk must not crash the app (never-crash discipline).
     fn persist_settings(&mut self) {
         let snapshot = AppSettings {
             theme_mode: self.theme_mode,
             panel_visibility: self.panel_visibility.clone(),
+            layer_states: self.layer_states.clone(),
         };
         if let Err(reason) = snapshot.save() {
             self.status = Some(format!("Could not save settings: {reason}"));
