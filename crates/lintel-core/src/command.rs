@@ -861,7 +861,13 @@ fn create_baseline_dimension(
         .dimension(DimensionId(base_id_u64))
         .ok_or(CoreError::DimensionNotFound(DimensionId(base_id_u64)))?;
     // Create a new baseline dimension starting from the base dimension's end point
-    let new_dim = Dimension::new(DimensionId(new_id), base.kind, base.end, point, base.offset);
+    let new_dim = Dimension::new(
+        DimensionId(new_id),
+        base.kind,
+        base.end,
+        point,
+        base.offset,
+    );
     let dim_with_updates = Dimension {
         style: base.style.clone(),
         annotative: base.annotative,
@@ -888,7 +894,13 @@ fn create_continued_dimension(
         .dimension(DimensionId(base_id_u64))
         .ok_or(CoreError::DimensionNotFound(DimensionId(base_id_u64)))?;
     // Create a continued dimension sharing the same anchor points as the base
-    let new_dim = Dimension::new(DimensionId(new_id), base.kind, base.start, point, base.offset);
+    let new_dim = Dimension::new(
+        DimensionId(new_id),
+        base.kind,
+        base.start,
+        point,
+        base.offset,
+    );
     let dim_with_updates = Dimension {
         style: base.style.clone(),
         annotative: base.annotative,

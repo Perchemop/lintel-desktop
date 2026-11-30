@@ -283,9 +283,11 @@ impl Level {
             .block_instance_mut(id)
             .ok_or(CoreError::BlockInstanceNotFound(id))?;
         if grip_index >= instance.grips.len() {
-            return Err(CoreError::invalid(
-                &format!("grip index {} out of range (have {} grips)", grip_index, instance.grips.len()),
-            ));
+            return Err(CoreError::invalid(&format!(
+                "grip index {} out of range (have {} grips)",
+                grip_index,
+                instance.grips.len()
+            )));
         }
         instance.set_grip_active(grip_index);
         Ok(())
