@@ -14,6 +14,7 @@ use crate::canvas::{
 use crate::command_palette::CommandPalette;
 use crate::inspector::InspectorDraft;
 use crate::panels::{Panel, PanelVisibility};
+use crate::settings::AppSettings;
 use crate::theme::SPEC;
 use eframe::egui;
 use lintel_core::{
@@ -41,6 +42,7 @@ mod layout;
 mod output;
 mod panels;
 mod release_notes;
+mod settings;
 mod status_bar;
 #[cfg(test)]
 mod tests;
@@ -123,6 +125,11 @@ impl LintelApp {
         let doc = Document::new("Untitled plan", now);
         let update_checker =
             std::sync::Arc::new(std::sync::Mutex::new(update_check::UpdateChecker::new()));
+        // Restore the persisted theme mode and panel visibility (v0.22.1,
+        // T-225) once, before the struct is built. A missing or unreadable
+        // settings file falls back to the defaults inside `AppSettings::load`
+        // — the app must never refuse to start because of a settings file.
+        let saved = AppSettings::load();
         let mut app = Self {
             doc,
             view: View::default(),
@@ -151,8 +158,8 @@ impl LintelApp {
             },
             pointer_world: None,
             selected_block_instance: None,
-            panel_visibility: PanelVisibility::all_visible(),
-            theme_mode: theme::ThemeMode::default(),
+            panel_visibility: saved.panel_visibility,
+            theme_mode: saved.theme_mode,
             canvas_hints: crate::canvas::CanvasHints::default(),
             active_sheet: None,
             showing_settings: false,
@@ -664,6 +671,22 @@ impl LintelApp {
                 theme::ThemeMode::HighContrast => theme::ThemeMode::System,
                 theme::ThemeMode::System => theme::ThemeMode::Light,
             };
+            self.persist_settings();
+        }
+    }
+
+    /// Write the current theme mode and panel visibility to the user's
+    /// settings file (v0.22.1, T-225). Called after every settings-affecting
+    /// mutation. A failure is logged to the status bar area only — a full
+    /// disk must not crash the app (never-crash discipline).
+    fn persist_settings(&mut self) {
+        let snapshot = AppSettings {
+            theme_mode: self.theme_mode,
+            panel_visibility: self.panel_visibility.clone(),
+        };
+        if let Err(reason) = snapshot.save() {
+            self.status = Some(format!("Could not save settings: {reason}"));
+            self.status_at = now_epoch_s();
         }
     }
 
@@ -925,6 +948,7 @@ impl LintelApp {
     fn toggle_panel(&mut self, panel: Panel) {
         let visible = self.panel_visibility.is_visible(panel);
         self.panel_visibility.set_visible(panel, !visible);
+        self.persist_settings();
     }
 }
 
@@ -1573,6 +1597,61 @@ impl LintelApp {
         };
     }
 
+    /// The Settings window (T-226): theme mode selection with the current
+    /// mode marked, plus a one-click restore of every workbench panel. Esc
+    /// dismisses, like every other dialog. Any change persists immediately
+    /// (T-225).
+    fn settings_window(&mut self, ui: &mut egui::Ui) {
+        let mode_before = self.theme_mode;
+        let mut reset_panels = false;
+        let mut esc_close = false;
+        egui::Window::new("Settings")
+            .open(&mut self.showing_settings)
+            .collapsible(false)
+            .resizable(false)
+            .show(ui, |ui| {
+                if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    esc_close = true;
+                }
+                ui.label(egui::RichText::new("Theme").strong());
+                ui.radio_value(&mut self.theme_mode, theme::ThemeMode::Light, "Light")
+                    .on_hover_text("Light theme (default palette)");
+                ui.radio_value(&mut self.theme_mode, theme::ThemeMode::Dark, "Dark")
+                    .on_hover_text("Dark theme (T-224 dark palette)");
+                ui.radio_value(
+                    &mut self.theme_mode,
+                    theme::ThemeMode::HighContrast,
+                    "High Contrast",
+                )
+                .on_hover_text("High-contrast theme (T-205, WCAG 7:1)");
+                ui.radio_value(&mut self.theme_mode, theme::ThemeMode::System, "System")
+                    .on_hover_text("Follow the OS preference (renders Light on systems egui cannot query)");
+                ui.separator();
+                ui.label(egui::RichText::new("Workbench").strong());
+                if ui
+                    .button("Show all panels")
+                    .on_hover_text("Restore every panel to visible (Inspector, Layers, Constraints, Output, Plan)")
+                    .clicked()
+                {
+                    reset_panels = true;
+                }
+                ui.label(
+                    egui::RichText::new("Settings are saved to lintel-settings.json as you change them.")
+                        .small()
+                        .color(SPEC.component.text.hint),
+                );
+            });
+        if esc_close {
+            self.showing_settings = false;
+        }
+        if self.theme_mode != mode_before || reset_panels {
+            if reset_panels {
+                self.panel_visibility = PanelVisibility::all_visible();
+            }
+            self.persist_settings();
+        }
+    }
+
     fn dialogs(&mut self, ui: &mut egui::Ui, now: i64) {
         if self.showing_about {
             let status = about::status_line(self.update_status.as_ref());
@@ -1605,6 +1684,9 @@ impl LintelApp {
         }
         about::release_notes_window(ui, &mut self.showing_notes);
         about::update_window(ui, &mut self.update_open, self.update_status.as_ref());
+        if self.showing_settings {
+            self.settings_window(ui);
+        }
         if self.export_open {
             // The window edits the spec in place and only reports that the
             // user asked for an export, so the closure never needs `*self`

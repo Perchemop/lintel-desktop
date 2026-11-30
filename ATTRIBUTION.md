@@ -53,3 +53,8 @@ No GPL/AGPL/MPL-2.0 crates are used without explicit maintainer approval.
   per `~/.config/opencode/instructions/skill-triggers.md`.
 - **caveman** — terse response style (short sentences, minimal words), MIT licence,
   `~/.config/opencode/skill/caveman/`, invoked when concise output is needed.
+- **vibecheck** — pre-launch security audit for AI-built apps (Launch Score,
+  GO/NO-GO, secret guard), from ribato22/vibecheck, MIT licence. Ported to
+  OpenCode as four skills (`~/.config/opencode/skill/vibecheck-*/`) and a
+  secret-guard plugin (`~/.config/opencode/plugins/vibecheck-guard/`). Read-only
+  audit; findings recorded in DECISIONS D-040 and `docs/resource-catalog.md`.
