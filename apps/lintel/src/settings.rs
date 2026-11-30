@@ -140,6 +140,7 @@ mod tests {
                 output: false,
                 canvas: true,
             },
+            layer_states: vec![],
         };
 
         settings.save_to(&path).expect("save");
