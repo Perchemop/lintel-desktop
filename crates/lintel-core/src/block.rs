@@ -189,9 +189,11 @@ impl BlockInstance {
     /// out of range.
     pub fn set_grip_active(&mut self, grip_index: usize) -> Result<(), CoreError> {
         if grip_index >= self.grips.len() {
-            return Err(CoreError::invalid(
-                &format!("grip index {} out of range (have {} grips)", grip_index, self.grips.len()),
-            ));
+            return Err(CoreError::invalid(&format!(
+                "grip index {} out of range (have {} grips)",
+                grip_index,
+                self.grips.len()
+            )));
         }
         self.grips[grip_index].active = Some(Point2::new(0.0, 0.0));
         Ok(())
@@ -201,9 +203,11 @@ impl BlockInstance {
     /// is currently active.
     pub fn move_grip(&mut self, grip_index: usize, delta: Point2) -> Result<(), CoreError> {
         if grip_index >= self.grips.len() {
-            return Err(CoreError::invalid(
-                &format!("grip index {} out of range (have {} grips)", grip_index, self.grips.len()),
-            ));
+            return Err(CoreError::invalid(&format!(
+                "grip index {} out of range (have {} grips)",
+                grip_index,
+                self.grips.len()
+            )));
         }
         if let Some(ref mut active) = self.grips[grip_index].active {
             *active = Point2::new(
