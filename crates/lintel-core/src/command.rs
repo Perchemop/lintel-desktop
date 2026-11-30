@@ -126,6 +126,22 @@ pub enum Command {
     DeleteDimension {
         id: DimensionId,
     },
+    SetDimensionAnnotative {
+        id: DimensionId,
+        annotative: bool,
+    },
+    SetDimensionAnnotativeScale {
+        id: DimensionId,
+        scale: f64,
+    },
+    CreateBaselineDimension {
+        base_id: DimensionId,
+        point: Point2,
+    },
+    CreateContinuedDimension {
+        base_id: DimensionId,
+        point: Point2,
+    },
     PlaceLabel {
         anchor: Point2,
         text: String,
