@@ -205,6 +205,13 @@ pub struct Dimension {
     /// Decimal places the drawn label shows, from 0 (whole millimetres) to 4.
     #[serde(default)]
     pub label_precision: u8,
+    /// When true, this dimension scales with paper space (annotative).
+    /// The annotative scale ratio is stored in `annotative_scale`.
+    #[serde(default)]
+    pub annotative: bool,
+    /// The annotative scale ratio (e.g. 1:50, 1:100). Used when annotative=true.
+    #[serde(default = "1.0")]
+    pub annotative_scale: f64,
 }
 
 impl Dimension {

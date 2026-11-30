@@ -372,6 +372,18 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
             dimension_mut(project, id)?.label_precision = precision;
             Ok(Applied::default())
         }
+        Command::SetDimensionAnnotative { id, annotative } => {
+            set_dimension_annotative(project, id, annotative)
+        }
+        Command::SetDimensionAnnotativeScale { id, scale } => {
+            set_dimension_annotative_scale(project, id, scale)
+        }
+        Command::CreateBaselineDimension { base_id, point } => {
+            create_baseline_dimension(project, base_id, point)
+        }
+        Command::CreateContinuedDimension { base_id, point } => {
+            create_continued_dimension(project, base_id, point)
+        }
         Command::DeleteDimension { id } => {
             let level = active_level_mut(project)?;
             let before = level.dimensions.len();
@@ -773,6 +785,96 @@ fn place_label(project: &mut Project, anchor: Point2, text: String) -> Result<Ap
     active_level_mut(project)?.labels.push(label);
     Ok(Applied {
         label: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn set_dimension_annotative(
+    project: &mut Project,
+    id: DimensionId,
+    annotative: bool,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    let dimension = level
+        .dimension_mut(id)
+        .ok_or(CoreError::DimensionNotFound(id))?;
+    dimension.annotative = annotative;
+    Ok(Applied {
+        dimension: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn set_dimension_annotative_scale(
+    project: &mut Project,
+    id: DimensionId,
+    scale: f64,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    let dimension = level
+        .dimension_mut(id)
+        .ok_or(CoreError::DimensionNotFound(id))?;
+    dimension.annotative_scale = scale;
+    Ok(Applied {
+        dimension: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn create_baseline_dimension(
+    project: &mut Project,
+    base_id: DimensionId,
+    point: Point2,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    let base = level
+        .dimension(base_id)
+        .ok_or(CoreError::DimensionNotFound(base_id))?;
+    // Create a new baseline dimension starting from the base dimension's end point
+    let new_id = DimensionId(project.allocate_id());
+    let new_dim = Dimension::new(
+        new_id,
+        base.kind,
+        base.end,
+        point,
+        base.offset,
+    );
+    new_dim.style = base.style.clone();
+    new_dim.annotative = base.annotative;
+    new_dim.annotative_scale = base.annotative_scale;
+    new_dim.label_precision = base.label_precision;
+    level.dimensions.push(new_dim);
+    Ok(Applied {
+        dimension: Some(new_id),
+        ..Applied::default()
+    })
+}
+
+fn create_continued_dimension(
+    project: &mut Project,
+    base_id: DimensionId,
+    point: Point2,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    let base = level
+        .dimension(base_id)
+        .ok_or(CoreError::DimensionNotFound(base_id))?;
+    // Create a continued dimension sharing the same anchor points as the base
+    let new_id = DimensionId(project.allocate_id());
+    let new_dim = Dimension::new(
+        new_id,
+        base.kind,
+        base.start,
+        point,
+        base.offset,
+    );
+    new_dim.style = base.style.clone();
+    new_dim.annotative = base.annotative;
+    new_dim.annotative_scale = base.annotative_scale;
+    new_dim.label_precision = base.label_precision;
+    level.dimensions.push(new_dim);
+    Ok(Applied {
+        dimension: Some(new_id),
         ..Applied::default()
     })
 }
@@ -4310,4 +4412,20 @@ mod tests {
             "dim2 end anchor should be cleared"
         );
     }
+    Command::SetDimensionAnnotative {
+        id: DimensionId,
+        annotative: bool,
+    } => set_dimension_annotative(project, id, annotative),
+    Command::SetDimensionAnnotativeScale {
+        id: DimensionId,
+        scale: f64,
+    } => set_dimension_annotative_scale(project, id, scale),
+    Command::CreateBaselineDimension {
+        base_id: DimensionId,
+        point: Point2,
+    } => create_baseline_dimension(project, base_id, point),
+    Command::CreateContinuedDimension {
+        base_id: DimensionId,
+        point: Point2,
+    } => create_continued_dimension(project, base_id, point),
 }
