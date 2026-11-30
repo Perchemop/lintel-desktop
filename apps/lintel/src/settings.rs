@@ -25,22 +25,16 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// Everything the app remembers between runs.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+///
+/// The derived `Default` resolves to `ThemeMode::System` and
+/// `PanelVisibility::default()` (every panel visible).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
     /// Runtime theme mode (Light / Dark / HighContrast / System).
     pub theme_mode: ThemeMode,
     /// Which workbench panels are visible.
     pub panel_visibility: PanelVisibility,
-}
-
-impl Default for AppSettings {
-    fn default() -> Self {
-        Self {
-            theme_mode: ThemeMode::default(),
-            panel_visibility: PanelVisibility::all_visible(),
-        }
-    }
 }
 
 impl AppSettings {
@@ -110,15 +104,15 @@ impl AppSettings {
 
 /// `$HOME`, then `$USERPROFILE` (Windows), then nothing.
 fn home_dir() -> Option<PathBuf> {
-    if let Some(h) = std::env::var_os("HOME") {
-        if !h.is_empty() {
-            return Some(PathBuf::from(h));
-        }
+    if let Some(h) = std::env::var_os("HOME")
+        && !h.is_empty()
+    {
+        return Some(PathBuf::from(h));
     }
-    if let Some(p) = std::env::var_os("USERPROFILE") {
-        if !p.is_empty() {
-            return Some(PathBuf::from(p));
-        }
+    if let Some(p) = std::env::var_os("USERPROFILE")
+        && !p.is_empty()
+    {
+        return Some(PathBuf::from(p));
     }
     None
 }
@@ -131,10 +125,16 @@ mod tests {
     fn settings_round_trip_preserves_every_field() {
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("lintel-settings.json");
-        let mut settings = AppSettings::default();
-        settings.theme_mode = ThemeMode::HighContrast;
-        settings.panel_visibility.inspector = false;
-        settings.panel_visibility.output = false;
+        let settings = AppSettings {
+            theme_mode: ThemeMode::HighContrast,
+            panel_visibility: PanelVisibility {
+                inspector: false,
+                layers: true,
+                constraints: true,
+                output: false,
+                canvas: true,
+            },
+        };
 
         settings.save_to(&path).expect("save");
         let loaded = AppSettings::load_from(&path).expect("load");
