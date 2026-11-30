@@ -122,6 +122,19 @@ pub struct BlockInstance {
     pub rotation: f64,
     /// Mirror the block across its local x-axis before placing.
     pub flipped: bool,
+    /// Grip state: which grip (if any) is currently active, and the local
+    /// coordinates of each grip relative to the block origin.
+    pub grips: Vec<Grip>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Grip {
+    /// Index of this grip in the block's grip list.
+    pub index: usize,
+    /// Local position of this grip relative to the block origin, in mm.
+    pub local_pos: Point2,
+    /// When Some, this grip is currently being dragged.
+    pub active: Option<Point2>,
 }
 
 impl BlockInstance {
@@ -133,6 +146,7 @@ impl BlockInstance {
             param: position,
             rotation: 0.0,
             flipped: false,
+            grips: Vec::new(),
         }
     }
 

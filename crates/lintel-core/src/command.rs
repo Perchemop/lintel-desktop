@@ -414,6 +414,18 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
         Command::AssignEntityToLayer { entity, layer_id } => {
             assign_entity_to_layer(project, entity, layer_id)
         }
+        Command::GripBlockInstance {
+            block_instance_id: BlockId,
+            grip_index: usize,
+        },
+        Command::MoveBlockInstanceGrip {
+            block_instance_id: BlockId,
+            grip_index: usize,
+            delta: Point2,
+        },
+        Command::ReleaseBlockInstanceGrip {
+            block_instance_id: BlockId,
+        },
         Command::CreateConstruction { kind } => create_construction(project, kind),
         Command::DeleteConstruction { id } => delete_construction(project, id),
         Command::SetConstructionVisible { id, visible } => {
@@ -474,6 +486,18 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
         } => rotate_block_instance(project, block_instance_id, rotation),
         Command::FlipBlockInstance { block_instance_id } => {
             flip_block_instance(project, block_instance_id)
+        }
+        Command::GripBlockInstance {
+            block_instance_id,
+            grip_index,
+        } => grip_block_instance(project, block_instance_id, grip_index),
+        Command::MoveBlockInstanceGrip {
+            block_instance_id,
+            grip_index,
+            delta,
+        } => move_block_instance_grip(project, block_instance_id, grip_index, delta),
+        Command::ReleaseBlockInstanceGrip { block_instance_id } => {
+            release_block_instance_grip(project, block_instance_id)
         }
     }
 }
@@ -1306,6 +1330,45 @@ fn rotate_block_instance(
 fn flip_block_instance(project: &mut Project, id: BlockId) -> Result<Applied, CoreError> {
     let level = active_level_mut(project)?;
     level.flip_block_instance(id)?;
+    Ok(Applied {
+        block_instance: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn grip_block_instance(
+    project: &mut Project,
+    id: BlockId,
+    grip_index: usize,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    level.grip_block_instance(id, grip_index)?;
+    Ok(Applied {
+        block_instance: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn move_block_instance_grip(
+    project: &mut Project,
+    id: BlockId,
+    grip_index: usize,
+    delta: Point2,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    level.move_block_instance_grip(id, grip_index, delta)?;
+    Ok(Applied {
+        block_instance: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn release_block_instance_grip(
+    project: &mut Project,
+    id: BlockId,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    level.release_block_instance_grip(id)?;
     Ok(Applied {
         block_instance: Some(id),
         ..Applied::default()
