@@ -185,6 +185,42 @@ impl BlockInstance {
         self.flipped = !self.flipped;
     }
 
+    /// Set the grip at `grip_index` as active. Fails when the grip index is
+    /// out of range.
+    pub fn set_grip_active(&mut self, grip_index: usize) -> Result<(), CoreError> {
+        if grip_index >= self.grips.len() {
+            return Err(CoreError::invalid(
+                &format!("grip index {} out of range (have {} grips)", grip_index, self.grips.len()),
+            ));
+        }
+        self.grips[grip_index].active = Some(Point2::new(0.0, 0.0));
+        Ok(())
+    }
+
+    /// Move the active grip by `delta` in level coordinates. Fails when no grip
+    /// is currently active.
+    pub fn move_grip(&mut self, grip_index: usize, delta: Point2) -> Result<(), CoreError> {
+        if grip_index >= self.grips.len() {
+            return Err(CoreError::invalid(
+                &format!("grip index {} out of range (have {} grips)", grip_index, self.grips.len()),
+            ));
+        }
+        if let Some(ref mut active) = self.grips[grip_index].active {
+            *active = Point2::new(
+                active.x + delta.x,
+                active.y + delta.y,
+            );
+        }
+        Ok(())
+    }
+
+    /// Release the currently active grip.
+    pub fn release_grip(&mut self) {
+        if let Some(ref mut grip) = self.grips.iter_mut().find(|g| g.active.is_some()) {
+            grip.active = None;
+        }
+    }
+
     /// Map a block-local point onto the level. The flip is applied across the
     /// local x-axis first, then the rotation about the block origin, then the
     /// translation by the instance's position.
