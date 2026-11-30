@@ -28,6 +28,8 @@ use std::path::PathBuf;
 ///
 /// The derived `Default` resolves to `ThemeMode::System` and
 /// `PanelVisibility::default()` (every panel visible).
+/// Layer states (visibility, lock, colour) for the current level are
+/// persisted alongside the theme/panel settings so they survive app restarts.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -35,6 +37,10 @@ pub struct AppSettings {
     pub theme_mode: ThemeMode,
     /// Which workbench panels are visible.
     pub panel_visibility: PanelVisibility,
+    /// Layer states for the active level: (name, visible, locked).
+    /// Laid out as a Vec so the ordering is preserved across sessions.
+    #[serde(default)]
+    pub layer_states: Vec<(String, bool, bool)>,
 }
 
 impl AppSettings {

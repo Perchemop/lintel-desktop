@@ -162,6 +162,7 @@ impl LintelApp {
             theme_mode: saved.theme_mode,
             canvas_hints: crate::canvas::CanvasHints::default(),
             active_sheet: None,
+            layer_states: saved.layer_states,
             showing_settings: false,
         };
         // One quiet check at startup; it fails soft when offline and never
