@@ -97,6 +97,7 @@ pub struct LintelApp {
     selected_block_instance: Option<BlockId>,
     /// Panel visibility state for the workbench shell (v0.22.0).
     panel_visibility: PanelVisibility,
+    layer_states: Vec<(String, bool, bool)>,
     /// Runtime theme mode (v0.22.0).
     theme_mode: theme::ThemeMode,
     /// Canvas hover hints state (v0.22.0).
