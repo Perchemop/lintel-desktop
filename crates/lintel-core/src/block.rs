@@ -210,10 +210,7 @@ impl BlockInstance {
             )));
         }
         if let Some(ref mut active) = self.grips[grip_index].active {
-            *active = Point2::new(
-                active.x + delta.x,
-                active.y + delta.y,
-            );
+            *active = Point2::new(active.x + delta.x, active.y + delta.y);
         }
         Ok(())
     }
