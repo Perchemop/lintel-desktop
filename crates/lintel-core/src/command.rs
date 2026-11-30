@@ -842,12 +842,13 @@ fn create_baseline_dimension(
     base_id: DimensionId,
     point: Point2,
 ) -> Result<Applied, CoreError> {
+    let base_id_val = base_id.0;
+    let new_id = project.allocate_id();
     let level = active_level_mut(project)?;
     let base = level
-        .dimension(base_id)
-        .ok_or(CoreError::DimensionNotFound(base_id))?;
+        .dimension(base_id_val)
+        .ok_or(CoreError::DimensionNotFound(DimensionId(base_id_val)))?;
     // Create a new baseline dimension starting from the base dimension's end point
-    let new_id = project.allocate_id();
     let new_dim = Dimension::new(
         DimensionId(new_id),
         base.kind,
@@ -855,11 +856,13 @@ fn create_baseline_dimension(
         point,
         base.offset,
     );
-    let mut dim_with_updates = new_dim;
-    dim_with_updates.style = base.style.clone();
-    dim_with_updates.annotative = base.annotative;
-    dim_with_updates.annotative_scale = base.annotative_scale;
-    dim_with_updates.label_precision = base.label_precision;
+    let dim_with_updates = Dimension {
+        style: base.style.clone(),
+        annotative: base.annotative,
+        annotative_scale: base.annotative_scale,
+        label_precision: base.label_precision,
+        ..new_dim
+    };
     level.dimensions.push(dim_with_updates);
     Ok(Applied {
         dimension: Some(DimensionId(new_id)),
@@ -872,12 +875,13 @@ fn create_continued_dimension(
     base_id: DimensionId,
     point: Point2,
 ) -> Result<Applied, CoreError> {
+    let base_id_val = base_id.0;
+    let new_id = project.allocate_id();
     let level = active_level_mut(project)?;
     let base = level
-        .dimension(base_id)
-        .ok_or(CoreError::DimensionNotFound(base_id))?;
+        .dimension(base_id_val)
+        .ok_or(CoreError::DimensionNotFound(DimensionId(base_id_val)))?;
     // Create a continued dimension sharing the same anchor points as the base
-    let new_id = project.allocate_id();
     let new_dim = Dimension::new(
         DimensionId(new_id),
         base.kind,
@@ -885,11 +889,13 @@ fn create_continued_dimension(
         point,
         base.offset,
     );
-    let mut dim_with_updates = new_dim;
-    dim_with_updates.style = base.style.clone();
-    dim_with_updates.annotative = base.annotative;
-    dim_with_updates.annotative_scale = base.annotative_scale;
-    dim_with_updates.label_precision = base.label_precision;
+    let dim_with_updates = Dimension {
+        style: base.style.clone(),
+        annotative: base.annotative,
+        annotative_scale: base.annotative_scale,
+        label_precision: base.label_precision,
+        ..new_dim
+    };
     level.dimensions.push(dim_with_updates);
     Ok(Applied {
         dimension: Some(DimensionId(new_id)),
