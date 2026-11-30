@@ -52,13 +52,24 @@ impl Panel {
 }
 
 /// Visibility state for each panel (persisted in settings).
-#[derive(Debug, Default, Clone)]
+///
+/// The default is *every panel visible*: a fresh install or a settings file
+/// that predates a new panel must not hide work surfaces. Persisted as part
+/// of `AppSettings` (T-225); `#[serde(default)]` on the settings struct uses
+/// this `Default` when fields are missing.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PanelVisibility {
     pub inspector: bool,
     pub layers: bool,
     pub constraints: bool,
     pub output: bool,
     pub canvas: bool,
+}
+
+impl Default for PanelVisibility {
+    fn default() -> Self {
+        Self::all_visible()
+    }
 }
 
 impl PanelVisibility {

@@ -2070,7 +2070,11 @@ pub const SPEC: ThemeSpec = ThemeSpec::LIGHT;
 // ============================================================================
 
 /// User-selectable theme mode. `System` follows the OS preference.
-#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// Serialized as its variant name in `lintel-settings.json` (T-225); a
+/// settings file written by an older build simply names the variant, and an
+/// unknown one falls back to `Default` through the settings loader.
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ThemeMode {
     Light,
     Dark,

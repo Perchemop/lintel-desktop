@@ -62,3 +62,16 @@ All six are permissive (MIT OR Apache-2.0 / MIT / Apache-2.0) and allowed by
 `deny.toml`. The `fontdb`/`roxmltree`/`tiny-skia-path` entries are transitive
 and listed for SBOM completeness; Lintel's icons contain no text, so
 `fontdb` is never exercised.
+
+## Tooling adoptions (§25 use-rule 2)
+
+| Resource | Version | Licence | Source | Use in Lintel | Decision |
+|----------|---------|---------|--------|---------------|----------|
+| `ribato22/vibecheck` (vibecheck) | 1.2.10 (2026-11-11 release) | MIT | https://github.com/ribato22/vibecheck | Pre-launch security audit for AI-built apps: Launch Score + GO/NO-GO, `VC-…` findings with fix prompts, secret guard. Ported to OpenCode (skills + guard plugin); first run 2026-11-30 → 🟢 GO (local only) 95/100, both findings fixed same day (actions/cache SHA pinning, `.gitignore` `.env`) | D-040 |
+
+Adoption notes: the audit is read-only (writes only `.vibecheck/`, self-ignored
+in git); the guard is process-level tooling, not a repo dependency, so no
+Cargo entries change and `deny.toml` is unaffected. No vendor lock-in: the
+scanner is ~1,000 lines of dependency-free JavaScript; the repo runs fine
+without it, and the guard degrades to env-file checks if the rules module is
+absent.

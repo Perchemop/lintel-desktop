@@ -1,6 +1,6 @@
 [package]
 name = "lintel"
-version = "0.22.0"
+version = "0.22.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 
@@ -28,8 +28,12 @@ image = "0.25"
 # Tabler, Phosphor or any packaged icon set (spec v0.20.0 AC-05, D-034).
 resvg = "0.45"
 
-# JSON serialisation for dock state persistence (T-223, deferred)
-# serde_json = "1"
+# Settings persistence (v0.22.1, ticket T-225): theme mode + panel visibility
+# round-trip through the user's config dir as lintel-settings.json. Both were
+# already resolved workspace-wide via lintel-core, so the lockfile gains no
+# new packages.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [dev-dependencies]
 # AccessKit / snapshot testing harness (guide II.27.12 / K.7). The `wgpu`
@@ -37,5 +41,6 @@ resvg = "0.45"
 # to produce the design-evidence PNGs (ticket T-008, guide II.30.8); the
 # renderer initialises lazily, so AccessKit-only tests never touch it.
 egui_kittest = { version = "0.36", features = ["wgpu"] }
-# Unit test helpers if needed
-serde = { version = "1", features = ["derive"] }
+# Headless workflow tests write settings to an isolated temp directory
+# (addendum K.11.4) — never the developer's real config directory.
+tempfile = "3"

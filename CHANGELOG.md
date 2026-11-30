@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## v0.22.1 — 2026-11-30
+
+### Summary
+
+Patch release that makes the v0.22.0 release notes true: settings
+persistence and the theme selector were announced in 0.22.0 but the build
+shipped without them. This release implements both, plus the supply-chain
+and hygiene fixes from the 2026-11-30 security scan.
+
+### Added
+
+- Settings persistence (T-225): theme mode and workbench panel visibility
+  round-trip through `lintel-settings.json` in the user's config directory;
+  atomic write (temp file + rename); corrupt or missing files fall back to
+  defaults instead of failing to start
+- Theme selector dropdown in the status bar (T-226): Light / Dark /
+  High Contrast / System, current mode shown, keyboard accessible
+  (Tab to focus, arrows to navigate, Enter to select)
+- Settings window from the activity-bar gear button (T-226): theme radios
+  with the current mode marked, "Show all panels" reset, Esc dismisses
+
+### Fixed
+
+- The v0.22.0 release notes and CHANGELOG claimed settings persistence in
+  `lintel-settings.json` and a theme selector that were not present in the
+  build; the gear button opened nothing (a dead control). Both are
+  implemented now and the claims hold.
+- Supply chain: `actions/cache` in CI pinned by commit SHA instead of the
+  mutable `v3` tag (2026-11-30 security scan finding VC-CFG-ACTIONS-UNPINNED)
+- Hygiene: `.gitignore` now covers `.env` / `.env.*` (with `!.env.example`)
+  so a future local secrets file cannot be committed
+  (finding VC-ENV-GITIGNORE)
+
+### Changed
+
+- Both crates bumped 0.22.0 → 0.22.1
+
+### Known limitations
+
+- `ThemeMode::System` resolves to Light (egui 0.36 exposes no OS dark-mode
+  signal) — unchanged from 0.22.0
+- Dock layout persistence (T-223, egui_dock) remains deferred; panel
+  visibility (not layout geometry) is what persists
+
 ## v0.22.0 — 2026-11-28
 
 ### Added
