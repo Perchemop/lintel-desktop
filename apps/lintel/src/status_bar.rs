@@ -112,6 +112,37 @@ pub fn render(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) -> egui::
 
         // Version link stays in the bottom-right corner per suite standard.
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            // Theme selector (T-226): the four runtime modes, current one
+            // shown in the closed state. Selecting persists immediately via
+            // the app's settings save path (T-225).
+            let current = app.theme_mode;
+            egui::ComboBox::from_id_salt("status-bar-theme-selector")
+                .selected_text(current.label())
+                .width(96.0)
+                .show_ui(ui, |ui| {
+                    for mode in [
+                        crate::theme::ThemeMode::Light,
+                        crate::theme::ThemeMode::Dark,
+                        crate::theme::ThemeMode::HighContrast,
+                        crate::theme::ThemeMode::System,
+                    ] {
+                        if ui
+                            .selectable_label(mode == current, mode.label())
+                            .on_hover_text(match mode {
+                                crate::theme::ThemeMode::Light => "Light theme",
+                                crate::theme::ThemeMode::Dark => "Dark theme",
+                                crate::theme::ThemeMode::HighContrast => "High-contrast theme",
+                                crate::theme::ThemeMode::System => "Follow the OS preference",
+                            })
+                            .clicked()
+                        {
+                            app.theme_mode = mode;
+                            app.persist_settings();
+                        }
+                    }
+                })
+                .response
+                .on_hover_text("Theme (T-224 palettes; System renders Light when egui cannot query the OS)");
             let version = ui.link(
                 egui::RichText::new(format!("Lintel v{}", env!("CARGO_PKG_VERSION")))
                     .small()

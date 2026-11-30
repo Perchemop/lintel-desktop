@@ -256,6 +256,35 @@ release makes them installable.
 - [x] scope-creep-check: `scope: clean` (docs + version bumps only)
 - [ ] Tag `v0.20.1` after this change merges, then confirm the release run,
 
+## v0.22.1 Status — RELEASE PREP
+
+**Honesty patch:** the v0.22.0 notes claimed settings persistence and a theme
+selector that were not in the build (and the gear button was a dead control).
+v0.22.1 implements both, plus the two 2026-11-30 security-scan findings.
+
+- [x] T-225 — `apps/lintel/src/settings.rs`: `AppSettings` (theme mode +
+      panel visibility) with serde derives on `ThemeMode`/`PanelVisibility`,
+      atomic save (temp + rename), load falls back to defaults on
+      missing/corrupt/unknown-variant files, six headless unit tests
+- [x] T-225 wiring — `LintelApp::new` loads once; Ctrl+T cycle, panel
+      toggles, Settings-window radios and the status-bar dropdown all call
+      `persist_settings()`; failures surface as a status message, never a crash
+- [x] T-226 — status-bar theme ComboBox (4 modes, keyboard-operable) and the
+      Settings window (radios, "Show all panels" reset, Esc dismisses);
+      dead `showing_settings` control now renders a real window
+- [x] VC-CFG-ACTIONS-UNPINNED — `actions/cache` pinned to commit SHA in all
+      5 CI steps (PR #95, merged)
+- [x] VC-ENV-GITIGNORE — `.gitignore` covers `.env` / `.env.*` with
+      `!.env.example` (PR #95, merged)
+- [x] Docs corrections — ROADMAP T-223 row marked Deferred; CHANGELOG and
+      RELEASE_NOTES state the 0.22.0 gap plainly; tickets T-225/T-226 marked
+      with evidence and the one recorded deviation (no `dropdown` token group)
+- [x] Version bumps 0.22.0 → 0.22.1 (both crates + Cargo.lock entries)
+- [ ] Tag `v0.22.1` after this change merges, then confirm the release run,
+      installers and signed `SHA256SUMS.txt.asc`
+
+CI evidence: run ID recorded after the green verification run.
+
 ## v0.22.0 Status — RELEASE PREP
 
 **Workbench shell & theme release**, v0.22.0 adds the workbench shell with

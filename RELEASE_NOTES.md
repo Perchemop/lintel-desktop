@@ -1,3 +1,52 @@
+## Lintel 0.22.1 — 2026-11-30
+
+**Summary.** Patch release that makes the 0.22.0 notes true: settings
+persistence and the theme selector were announced in 0.22.0 but missing from
+the build — both work now. Your theme and panel choices survive a restart.
+Also fixes two hygiene findings from the 2026-11-30 security scan (CI cache
+action pinned by commit SHA; `.env` files git-ignored). Known limitations:
+System theme renders Light (egui cannot query the OS dark-mode signal); dock
+layout persistence stays deferred — panel visibility is what persists.
+
+### Token metrics
+
+Measured 2026-11-30 from the OpenCode session ledger and recorded in
+`docs/tokens.md` (guide §24.1). CI appends the authoritative row at tag time.
+
+### Added
+
+- Settings persistence (T-225): theme mode + panel visibility saved to
+  `lintel-settings.json` (atomic write; corrupt or missing file → defaults,
+  never a failed start)
+- Theme selector dropdown in the status bar (T-226): Light / Dark /
+  High Contrast / System, keyboard accessible
+- Settings window from the gear button (T-226): theme radios, "Show all
+  panels" reset, Esc dismisses
+
+### Fixed
+
+- v0.22.0's notes promised settings persistence and a theme selector that
+  were not in the build, and the gear button did nothing. Implemented now.
+- CI: `actions/cache` pinned to a commit SHA (VC-CFG-ACTIONS-UNPINNED)
+- Hygiene: `.gitignore` covers `.env` / `.env.*` (VC-ENV-GITIGNORE)
+
+### Changed
+
+- Both crates bumped 0.22.0 → 0.22.1
+
+### Known limitations
+
+- ThemeMode::System renders Light (no OS dark-mode signal in egui 0.36)
+- Dock layout persistence (egui_dock) deferred; panel visibility persists
+
+### Try it
+
+1. Download `lintel-windows-x86_64-setup.exe` (Windows),
+   `lintel-macos-aarch64.dmg` (macOS) or `lintel-appimage-x86_64.AppImage`
+   (Linux) from the release page and install it.
+2. Open the app, pick Dark in the theme dropdown (bottom-right of the status
+   bar), close and reopen the app — Dark is still active.
+
 ## Lintel 0.22.0 — 2026-11-28
 
 **Summary.** v0.22.0 adds the workbench shell with activity bar, dockable

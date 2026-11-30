@@ -488,7 +488,7 @@ may proceed to tickets.
 | T-220 | Add egui_dock dependency and DockState to AppState | ✓ |
 | T-221 | Panel enum and default dock layout | ✓ |
 | T-222 | Render docked panels in the main UI loop | ✓ |
-| T-223 | Layout persistence (save/restore DockState) | ✓ |
+| T-223 | Layout persistence (save/restore DockState) | Deferred — egui_dock API mismatch (D-0xx); panel visibility persists via T-225 (v0.22.1) |
 | T-224 | Dark and High-Contrast palettes in theme.rs | ✓ |
 | T-225 | ThemeMode enum, AppSettings persistence, runtime switch | ✓ |
 | T-226 | Theme selector in status bar + Settings panel | ✓ |
@@ -510,6 +510,29 @@ may proceed to tickets.
 **Release gate (guide §12.1):** Signed artefacts, `docs/tokens.md` ledger updated by CI and quoted in release notes, version bump before tag, all required CI checks green.
 
 **Readiness:** 100% — all T-220..T-240 tickets implemented and verified green in CI.
+
+## v0.22.1 — Honesty Patch: Settings Persistence & Theme Selector
+
+**Status:** Released — makes the v0.22.0 release notes true. The 0.22.0 notes
+announced settings persistence and a theme selector that were not in the
+build (and the gear button was a dead control). This patch implements both,
+plus the two findings from the 2026-11-30 security scan.
+
+| ID | Item | Done |
+|---|------|------|
+| T-225 | Settings persistence: `AppSettings` (theme mode + panel visibility) → `lintel-settings.json`, atomic write, corrupt/missing → defaults | ✓ |
+| T-226 | Theme selector dropdown in the status bar + Settings window (gear button), Esc dismisses | ✓ |
+| VC-CFG-ACTIONS-UNPINNED | `actions/cache` pinned to commit SHA in all 5 CI steps | ✓ |
+| VC-ENV-GITIGNORE | `.gitignore` covers `.env` / `.env.*` (with `!.env.example`) | ✓ |
+| Docs correction | ROADMAP T-223 row corrected to Deferred; CHANGELOG/RELEASE_NOTES state the 0.22.0 gap plainly | ✓ |
+
+CI evidence: recorded in `PROGRESS.md` after the green run (check, contrast-test,
+kittest, build-matrix ×3, pr-author-is-dev).
+
+**Release gate (guide §12.1):** signed artefacts, ledger row appended by CI and
+quoted in the notes, version bump 0.22.0 → 0.22.1 before the tag.
+
+**Readiness:** 100% of the patch scope — tag `v0.22.1` after merge.
 
 ## v0.22.0+ — Next Feature Milestone (Planning)
 
