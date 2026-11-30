@@ -210,7 +210,7 @@ pub struct Dimension {
     #[serde(default)]
     pub annotative: bool,
     /// The annotative scale ratio (e.g. 1:50, 1:100). Used when annotative=true.
-    #[serde(default = "1.0")]
+    #[serde(default)]
     pub annotative_scale: f64,
 }
 
@@ -237,6 +237,8 @@ impl Dimension {
             witness_gap: DEFAULT_WITNESS_GAP,
             witness_overrun: DEFAULT_WITNESS_OVERRUN,
             label_precision: 0,
+            annotative: false,
+            annotative_scale: 1.0,
         }
     }
 
