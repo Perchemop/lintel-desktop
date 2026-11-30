@@ -289,7 +289,7 @@ impl Level {
                 instance.grips.len()
             )));
         }
-        instance.set_grip_active(grip_index);
+        let _ = instance.set_grip_active(grip_index);
         Ok(())
     }
 
@@ -312,7 +312,7 @@ impl Level {
                 instance.grips.len()
             )));
         }
-        instance.move_grip(grip_index, delta);
+        let _ = instance.move_grip(grip_index, delta);
         Ok(())
     }
 
