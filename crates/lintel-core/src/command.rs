@@ -842,12 +842,12 @@ fn create_baseline_dimension(
     base_id: DimensionId,
     point: Point2,
 ) -> Result<Applied, CoreError> {
-    let base_id_val = base_id.0;
+    let base_id_u64 = base_id.0;
     let new_id = project.allocate_id();
     let level = active_level_mut(project)?;
     let base = level
-        .dimension(base_id_val)
-        .ok_or(CoreError::DimensionNotFound(DimensionId(base_id_val)))?;
+        .dimension(ids::DimensionId(base_id_u64))
+        .ok_or(CoreError::DimensionNotFound(DimensionId(base_id_u64)))?;
     // Create a new baseline dimension starting from the base dimension's end point
     let new_dim = Dimension::new(
         DimensionId(new_id),
@@ -875,12 +875,12 @@ fn create_continued_dimension(
     base_id: DimensionId,
     point: Point2,
 ) -> Result<Applied, CoreError> {
-    let base_id_val = base_id.0;
+    let base_id_u64 = base_id.0;
     let new_id = project.allocate_id();
     let level = active_level_mut(project)?;
     let base = level
-        .dimension(base_id_val)
-        .ok_or(CoreError::DimensionNotFound(DimensionId(base_id_val)))?;
+        .dimension(ids::DimensionId(base_id_u64))
+        .ok_or(CoreError::DimensionNotFound(DimensionId(base_id_u64)))?;
     // Create a continued dimension sharing the same anchor points as the base
     let new_dim = Dimension::new(
         DimensionId(new_id),
