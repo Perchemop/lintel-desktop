@@ -57,7 +57,7 @@ impl Panel {
 /// that predates a new panel must not hide work surfaces. Persisted as part
 /// of `AppSettings` (T-225); `#[serde(default)]` on the settings struct uses
 /// this `Default` when fields are missing.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PanelVisibility {
     pub inspector: bool,
     pub layers: bool,
