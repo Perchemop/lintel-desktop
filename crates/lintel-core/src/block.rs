@@ -189,7 +189,7 @@ impl BlockInstance {
     /// out of range.
     pub fn set_grip_active(&mut self, grip_index: usize) -> Result<(), CoreError> {
         if grip_index >= self.grips.len() {
-            return Err(CoreError::invalid(&format!(
+            return Err(CoreError::invalid(format!(
                 "grip index {} out of range (have {} grips)",
                 grip_index,
                 self.grips.len()
@@ -203,7 +203,7 @@ impl BlockInstance {
     /// is currently active.
     pub fn move_grip(&mut self, grip_index: usize, delta: Point2) -> Result<(), CoreError> {
         if grip_index >= self.grips.len() {
-            return Err(CoreError::invalid(&format!(
+            return Err(CoreError::invalid(format!(
                 "grip index {} out of range (have {} grips)",
                 grip_index,
                 self.grips.len()
