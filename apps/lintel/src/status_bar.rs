@@ -142,7 +142,9 @@ pub fn render(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) -> egui::
                     }
                 })
                 .response
-                .on_hover_text("Theme (T-224 palettes; System renders Light when egui cannot query the OS)");
+                .on_hover_text(
+                    "Theme (T-224 palettes; System renders Light when egui cannot query the OS)",
+                );
             let version = ui.link(
                 egui::RichText::new(format!("Lintel v{}", env!("CARGO_PKG_VERSION")))
                     .small()

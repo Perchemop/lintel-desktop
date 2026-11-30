@@ -56,8 +56,8 @@ impl AppSettings {
     /// `Ok(defaults)` on parse failure would hide corruption, so a corrupt
     /// file also yields the defaults (never a half-loaded state).
     pub fn load_from(path: &std::path::Path) -> Result<Self, String> {
-        let text = std::fs::read_to_string(path)
-            .map_err(|e| format!("read {}: {e}", path.display()))?;
+        let text =
+            std::fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
         serde_json::from_str(&text).map_err(|e| format!("parse {}: {e}", path.display()))
     }
 
@@ -155,7 +155,11 @@ mod tests {
         assert!(AppSettings::load_from(&path).is_err());
         let app_default = AppSettings::default();
         assert_eq!(app_default.theme_mode, ThemeMode::System);
-        assert!(app_default.panel_visibility.is_visible(crate::panels::Panel::Canvas));
+        assert!(
+            app_default
+                .panel_visibility
+                .is_visible(crate::panels::Panel::Canvas)
+        );
     }
 
     #[test]
@@ -193,8 +197,16 @@ mod tests {
         std::fs::write(&path, r#"{"theme_mode":"Dark"}"#).expect("write");
         let loaded = AppSettings::load_from(&path).expect("load");
         assert_eq!(loaded.theme_mode, ThemeMode::Dark);
-        assert!(loaded.panel_visibility.is_visible(crate::panels::Panel::Inspector));
-        assert!(loaded.panel_visibility.is_visible(crate::panels::Panel::Output));
+        assert!(
+            loaded
+                .panel_visibility
+                .is_visible(crate::panels::Panel::Inspector)
+        );
+        assert!(
+            loaded
+                .panel_visibility
+                .is_visible(crate::panels::Panel::Output)
+        );
     }
 
     #[test]
