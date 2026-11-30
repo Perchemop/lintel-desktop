@@ -415,17 +415,17 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
             assign_entity_to_layer(project, entity, layer_id)
         }
         Command::GripBlockInstance {
-            block_instance_id: BlockId,
-            grip_index: usize,
-        },
+            block_instance_id,
+            grip_index,
+        } => grip_block_instance(project, block_instance_id, grip_index),
         Command::MoveBlockInstanceGrip {
-            block_instance_id: BlockId,
-            grip_index: usize,
-            delta: Point2,
-        },
-        Command::ReleaseBlockInstanceGrip {
-            block_instance_id: BlockId,
-        },
+            block_instance_id,
+            grip_index,
+            delta,
+        } => move_block_instance_grip(project, block_instance_id, grip_index, delta),
+        Command::ReleaseBlockInstanceGrip { block_instance_id } => {
+            release_block_instance_grip(project, block_instance_id)
+        }
         Command::CreateConstruction { kind } => create_construction(project, kind),
         Command::DeleteConstruction { id } => delete_construction(project, id),
         Command::SetConstructionVisible { id, visible } => {
