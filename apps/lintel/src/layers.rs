@@ -44,7 +44,7 @@ pub fn layers_panel(ui: &mut egui::Ui, app: &mut crate::LintelApp, _now: i64) {
         ui.separator();
         ui.label(
             egui::RichText::new(
-                "Add/manage drawing layers via commands;\nfull layer table is a v0.23.0 slice."
+                "Add/manage drawing layers via commands;\nfull layer table is a v0.23.0 slice.",
             )
             .small()
             .color(SPEC.component.text.hint),
