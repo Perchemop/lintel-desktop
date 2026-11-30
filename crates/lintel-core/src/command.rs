@@ -847,21 +847,22 @@ fn create_baseline_dimension(
         .dimension(base_id)
         .ok_or(CoreError::DimensionNotFound(base_id))?;
     // Create a new baseline dimension starting from the base dimension's end point
-    let new_id = DimensionId(project.allocate_id());
-    let mut new_dim = Dimension::new(
-        new_id,
+    let new_id = project.allocate_id();
+    let new_dim = Dimension::new(
+        DimensionId(new_id),
         base.kind,
         base.end,
         point,
         base.offset,
     );
-    new_dim.style = base.style.clone();
-    new_dim.annotative = base.annotative;
-    new_dim.annotative_scale = base.annotative_scale;
-    new_dim.label_precision = base.label_precision;
-    level.dimensions.push(new_dim);
+    let mut dim_with_updates = new_dim;
+    dim_with_updates.style = base.style.clone();
+    dim_with_updates.annotative = base.annotative;
+    dim_with_updates.annotative_scale = base.annotative_scale;
+    dim_with_updates.label_precision = base.label_precision;
+    level.dimensions.push(dim_with_updates);
     Ok(Applied {
-        dimension: Some(new_id),
+        dimension: Some(DimensionId(new_id)),
         ..Applied::default()
     })
 }
@@ -876,21 +877,22 @@ fn create_continued_dimension(
         .dimension(base_id)
         .ok_or(CoreError::DimensionNotFound(base_id))?;
     // Create a continued dimension sharing the same anchor points as the base
-    let new_id = DimensionId(project.allocate_id());
-    let mut new_dim = Dimension::new(
-        new_id,
+    let new_id = project.allocate_id();
+    let new_dim = Dimension::new(
+        DimensionId(new_id),
         base.kind,
         base.start,
         point,
         base.offset,
     );
-    new_dim.style = base.style.clone();
-    new_dim.annotative = base.annotative;
-    new_dim.annotative_scale = base.annotative_scale;
-    new_dim.label_precision = base.label_precision;
-    level.dimensions.push(new_dim);
+    let mut dim_with_updates = new_dim;
+    dim_with_updates.style = base.style.clone();
+    dim_with_updates.annotative = base.annotative;
+    dim_with_updates.annotative_scale = base.annotative_scale;
+    dim_with_updates.label_precision = base.label_precision;
+    level.dimensions.push(dim_with_updates);
     Ok(Applied {
-        dimension: Some(new_id),
+        dimension: Some(DimensionId(new_id)),
         ..Applied::default()
     })
 }
