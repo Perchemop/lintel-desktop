@@ -527,18 +527,6 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
         Command::FlipBlockInstance { block_instance_id } => {
             flip_block_instance(project, block_instance_id)
         }
-        Command::GripBlockInstance {
-            block_instance_id,
-            grip_index,
-        } => grip_block_instance(project, block_instance_id, grip_index),
-        Command::MoveBlockInstanceGrip {
-            block_instance_id,
-            grip_index,
-            delta,
-        } => move_block_instance_grip(project, block_instance_id, grip_index, delta),
-        Command::ReleaseBlockInstanceGrip { block_instance_id } => {
-            release_block_instance_grip(project, block_instance_id)
-        }
     }
 }
 
