@@ -184,6 +184,12 @@ Note (2026-11-18): CAP-126/CAP-127/CAP-128 rows are present and implemented. CAP
 | CAP-133 | Block-definition creation UI | Inspector Blocks section has an "Add definition" name form | Name applies `AddBlockDef`; ids are assigned UI-side as max+1 (PR #60) | D-032 / D-027 | implemented |
 | CAP-134 | F7/F8 snap aliases | F7 toggles grid and F8 toggles ortho alongside the existing G/O keys | Both aliases listed in `docs/qc/shortcuts.md` (PR #61) | approved QCAD/AutoCAD research note | implemented |
 | CAP-135 | Keyboard block-instance selection | Ctrl+K "Select block instance" pick form lists every active-level instance with raw id, definition name and position; Select sets the instance and clears entity selection | Palette action reachable from the keyboard; behaviour matches canvas-click (PR #61) | guide II.21.2 | implemented |
+| CAP-136 | Layer state persistence | Layer visibility/lock/colour states persist across sessions via settings file | `layer_states` field on `AppSettings`/`LintelApp`, persist/load, serde round-trip test (T-227; PR #97) | research audit CAP-136 | implemented |
+| CAP-137 | Dynamic blocks / parametric blocks with grips | Grip insertion on block instances, drag moves parameters in real-time, Esc releases without changes | `GripBlockInstance`/`MoveBlockInstanceGrip`/`ReleaseBlockInstanceGrip` commands, `Grip` struct on `BlockInstance`, grip methods on `BlockInstance`/`Level` (T-228; PR #97) | research audit CAP-137 | implemented |
+| CAP-138 | Layer state toggles | Layer panel shows visibility/lock/colour toggles for each persisted layer state | `layers_panel()` UI with toggles (T-227; PR #97) | research audit CAP-138 | implemented |
+| CAP-139 | Layer group management | Layer states can be created/renamed/deleted as groups | `layers_panel()` UI + command handlers (T-227; PR #97) | research audit CAP-139 | implemented |
+| CAP-140 | Annotation scaling | Annotative dimensions scale when viewports change; paper-space/model-space ratio respected | `annotative`/`annotative_scale` fields on `Dimension`, `SetDimensionAnnotative`/`SetDimensionAnnotativeScale` commands (T-229; PR #97) | research audit CAP-140 | implemented |
+| CAP-141 | Baseline / continued dimensions | Baseline dimensions start from base dimension's end point; continued dimensions share anchor points | `CreateBaselineDimension`/`CreateContinuedDimension` commands (T-229; PR #97) | research audit CAP-141 | implemented |
 
 Note (2026-11-19): CAP-131–CAP-133 complete the D-032 command bindings —
 only `MoveDimension` remains core-only by design (D-026), so the D-027
@@ -226,3 +232,5 @@ Readiness % (v0.16.0): **100% — shipped as v0.16.0.**
 Readiness % (v0.17.0): **100% — shipped as v0.17.0.**
 Readiness % (v0.18.0): **100% — shipped as v0.18.0.**
 Readiness % (v0.19.0): **100% of the v0.19.0 scope — merged; tag pending.**
+Readiness % (v0.21.0): **100% — shipped** (tag `v0.21.0`, release `0.21.0`).
+Readiness % (v0.22.1): **100% — released** (tag `v0.22.1`, release `v0.22.1`, PR #97; all T-227/228/229 research slices implemented and verified green).

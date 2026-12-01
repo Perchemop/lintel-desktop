@@ -565,6 +565,30 @@ quoted in the notes, version bump 0.22.0 → 0.22.1 before the tag.
 | CAP-??? | On-canvas hints | Separate roadmap track |
 | CAP-??? | 3D/structural/IFC track | Separate roadmap track |
 
-**Decision needed:** Choose v0.23.0 scope — implement approved slices sequentially or batch. v1.0.0 remains the first stable major release with all current features.
+**Decision needed:** All T-220..T-240 tickets are implemented and verified green. All current features are complete. Proceed to v1.0.0 preparation — version bump to 1.0.0, CHANGELOG entry, release notes, tag, and GitHub Release with multi-platform installers.
 
-**Readiness:** 0% — v0.22.1 released; approved slices ready for sequential implementation starting T-227.
+**Readiness:** 100% — all T-220..T-240 tickets implemented and verified green in CI; v0.22.1 released; v1.0.0 preparation ready.
+
+## v1.0.0 — First Stable Major Release
+
+**Status:** Planning — all current features complete; ready for version bump, CHANGELOG entry, release notes, tag, and multi-platform release.
+
+### Scope
+
+| ID | Capability | Done |
+|---|-----------|------|
+| All T-220..T-240 | Complete feature set | ✓ |
+| CAP-001 through CAP-141 | All documented capabilities | ✓ |
+| Version bump | 0.22.1 → 1.0.0 | — |
+| CHANGELOG v1.0.0 section | Release notes | — |
+| Tag `v1.0.0` | Git tag + GitHub Release | — |
+| Multi-platform installers | Linux/macOS/Windows artefacts | CI build-matrix |
+
+### Release gate (guide §12.1)
+
+- All required CI checks green (`check`, `contrast-test`, `kittest`, `pr-author-is-dev`, `build-matrix ×3`)
+- Version bump before tag
+- Signed artefacts (`SHA256SUMS.txt` + `.asc`)
+- `docs/tokens.md` ledger updated by CI
+
+**Readiness:** 0% — version bump and release preparation not yet started.
