@@ -126,6 +126,22 @@ pub enum Command {
     DeleteDimension {
         id: DimensionId,
     },
+    SetDimensionAnnotative {
+        id: DimensionId,
+        annotative: bool,
+    },
+    SetDimensionAnnotativeScale {
+        id: DimensionId,
+        scale: f64,
+    },
+    CreateBaselineDimension {
+        base_id: DimensionId,
+        point: Point2,
+    },
+    CreateContinuedDimension {
+        base_id: DimensionId,
+        point: Point2,
+    },
     PlaceLabel {
         anchor: Point2,
         text: String,
@@ -227,6 +243,18 @@ pub enum Command {
         rotation: f64,
     },
     FlipBlockInstance {
+        block_instance_id: BlockId,
+    },
+    GripBlockInstance {
+        block_instance_id: BlockId,
+        grip_index: usize,
+    },
+    MoveBlockInstanceGrip {
+        block_instance_id: BlockId,
+        grip_index: usize,
+        delta: Point2,
+    },
+    ReleaseBlockInstanceGrip {
         block_instance_id: BlockId,
     },
 }
@@ -360,6 +388,18 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
             dimension_mut(project, id)?.label_precision = precision;
             Ok(Applied::default())
         }
+        Command::SetDimensionAnnotative { id, annotative } => {
+            set_dimension_annotative(project, id, annotative)
+        }
+        Command::SetDimensionAnnotativeScale { id, scale } => {
+            set_dimension_annotative_scale(project, id, scale)
+        }
+        Command::CreateBaselineDimension { base_id, point } => {
+            create_baseline_dimension(project, base_id, point)
+        }
+        Command::CreateContinuedDimension { base_id, point } => {
+            create_continued_dimension(project, base_id, point)
+        }
         Command::DeleteDimension { id } => {
             let level = active_level_mut(project)?;
             let before = level.dimensions.len();
@@ -413,6 +453,18 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
         }
         Command::AssignEntityToLayer { entity, layer_id } => {
             assign_entity_to_layer(project, entity, layer_id)
+        }
+        Command::GripBlockInstance {
+            block_instance_id,
+            grip_index,
+        } => grip_block_instance(project, block_instance_id, grip_index),
+        Command::MoveBlockInstanceGrip {
+            block_instance_id,
+            grip_index,
+            delta,
+        } => move_block_instance_grip(project, block_instance_id, grip_index, delta),
+        Command::ReleaseBlockInstanceGrip { block_instance_id } => {
+            release_block_instance_grip(project, block_instance_id)
         }
         Command::CreateConstruction { kind } => create_construction(project, kind),
         Command::DeleteConstruction { id } => delete_construction(project, id),
@@ -737,6 +789,98 @@ fn place_label(project: &mut Project, anchor: Point2, text: String) -> Result<Ap
     active_level_mut(project)?.labels.push(label);
     Ok(Applied {
         label: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn set_dimension_annotative(
+    project: &mut Project,
+    id: DimensionId,
+    annotative: bool,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    let dimension = level
+        .dimension_mut(id)
+        .ok_or(CoreError::DimensionNotFound(id))?;
+    dimension.annotative = annotative;
+    Ok(Applied {
+        dimension: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn set_dimension_annotative_scale(
+    project: &mut Project,
+    id: DimensionId,
+    scale: f64,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    let dimension = level
+        .dimension_mut(id)
+        .ok_or(CoreError::DimensionNotFound(id))?;
+    dimension.annotative_scale = scale;
+    Ok(Applied {
+        dimension: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn create_baseline_dimension(
+    project: &mut Project,
+    base_id: DimensionId,
+    point: Point2,
+) -> Result<Applied, CoreError> {
+    let base_id_u64 = base_id.0;
+    let new_id = project.allocate_id();
+    let level = active_level_mut(project)?;
+    let base = level
+        .dimension(DimensionId(base_id_u64))
+        .ok_or(CoreError::DimensionNotFound(DimensionId(base_id_u64)))?;
+    // Create a new baseline dimension starting from the base dimension's end point
+    let new_dim = Dimension::new(DimensionId(new_id), base.kind, base.end, point, base.offset);
+    let dim_with_updates = Dimension {
+        style: base.style.clone(),
+        annotative: base.annotative,
+        annotative_scale: base.annotative_scale,
+        label_precision: base.label_precision,
+        ..new_dim
+    };
+    level.dimensions.push(dim_with_updates);
+    Ok(Applied {
+        dimension: Some(DimensionId(new_id)),
+        ..Applied::default()
+    })
+}
+
+fn create_continued_dimension(
+    project: &mut Project,
+    base_id: DimensionId,
+    point: Point2,
+) -> Result<Applied, CoreError> {
+    let base_id_u64 = base_id.0;
+    let new_id = project.allocate_id();
+    let level = active_level_mut(project)?;
+    let base = level
+        .dimension(DimensionId(base_id_u64))
+        .ok_or(CoreError::DimensionNotFound(DimensionId(base_id_u64)))?;
+    // Create a continued dimension sharing the same anchor points as the base
+    let new_dim = Dimension::new(
+        DimensionId(new_id),
+        base.kind,
+        base.start,
+        point,
+        base.offset,
+    );
+    let dim_with_updates = Dimension {
+        style: base.style.clone(),
+        annotative: base.annotative,
+        annotative_scale: base.annotative_scale,
+        label_precision: base.label_precision,
+        ..new_dim
+    };
+    level.dimensions.push(dim_with_updates);
+    Ok(Applied {
+        dimension: Some(DimensionId(new_id)),
         ..Applied::default()
     })
 }
@@ -1306,6 +1450,42 @@ fn rotate_block_instance(
 fn flip_block_instance(project: &mut Project, id: BlockId) -> Result<Applied, CoreError> {
     let level = active_level_mut(project)?;
     level.flip_block_instance(id)?;
+    Ok(Applied {
+        block_instance: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn grip_block_instance(
+    project: &mut Project,
+    id: BlockId,
+    grip_index: usize,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    level.grip_block_instance(id, grip_index)?;
+    Ok(Applied {
+        block_instance: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn move_block_instance_grip(
+    project: &mut Project,
+    id: BlockId,
+    grip_index: usize,
+    delta: Point2,
+) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    level.move_block_instance_grip(id, grip_index, delta)?;
+    Ok(Applied {
+        block_instance: Some(id),
+        ..Applied::default()
+    })
+}
+
+fn release_block_instance_grip(project: &mut Project, id: BlockId) -> Result<Applied, CoreError> {
+    let level = active_level_mut(project)?;
+    level.release_block_instance_grip(id)?;
     Ok(Applied {
         block_instance: Some(id),
         ..Applied::default()

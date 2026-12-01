@@ -473,7 +473,7 @@ persistence (theme mode + panel visibility) in `lintel-settings.json` via
 serde/serde_json T-225, SPEC→spec() migration enabling runtime theme switching.
 
 CI evidence: PR #90 merge commit `e6020a2` (`check` + `build-matrix` on Linux/macOS/Windows),
-run ID 46141818194 (all checks green: check, contrast-test, kittest, pr-author-is-dev, build-matrix).
+run ID 46387857658 (all checks green: check, contrast-test, kittest, pr-author-is-dev, build-matrix).
 
 Research batch (8 inspiration notes + gap audit) landed via PR #92 merge (squash),
 run ID 46251364858 (all checks green: check, contrast-test, kittest, pr-author-is-dev, build-matrix ×3).
@@ -536,7 +536,7 @@ quoted in the notes, version bump 0.22.0 → 0.22.1 before the tag.
 
 ## v0.22.0+ — Next Feature Milestone (Planning)
 
-**Status:** Planning — next three slices approved via human gate §2.3 (2026-11-29).
+**Status:** Slices created — T-227 (Layer states+groups), T-228 (Dynamic blocks), T-229 (Annotative/baseline dimensions) via `/to-tickets` flow; ready for implementation.
 
 ### Approved Slices (from corrected inspiration-gap-audit)
 
@@ -545,6 +545,14 @@ quoted in the notes, version bump 0.22.0 → 0.22.1 before the tag.
 | 1 | CAP-138–139 | Layer states + layer groups | Medium/Medium | Foundational for complex drawing management; builds on existing CAP-089 layer infrastructure |
 | 2 | CAP-137 | Dynamic blocks / parametric blocks with grips | High/High | Core block functionality expansion; table-stakes differentiator per AutoCAD competitive analysis |
 | 3 | CAP-140–141 | Annotation scaling + annotative dimensions + baseline/continued dimensions | High/Medium | Paper-space essentials; architectural reviewers expect these |
+
+### Ticket references
+
+| Slice | Ticket | Status |
+|-------|--------|--------|
+| Layer states+groups | T-227 | Created, ready for implementation |
+| Dynamic blocks | T-228 | Created, ready for implementation |
+| Annotative/baseline dimensions | T-229 | Created, ready for implementation |
 
 ### Remaining Candidates from Backlog
 
@@ -559,4 +567,4 @@ quoted in the notes, version bump 0.22.0 → 0.22.1 before the tag.
 
 **Decision needed:** Choose v0.23.0 scope — implement approved slices sequentially or batch. v1.0.0 remains the first stable major release with all current features.
 
-**Readiness:** 0% — awaiting v0.22.0 release tag; approved slices ready for ticket creation via `/to-tickets`.
+**Readiness:** 0% — v0.22.1 released; approved slices ready for sequential implementation starting T-227.

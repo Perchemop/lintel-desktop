@@ -97,6 +97,7 @@ pub struct LintelApp {
     selected_block_instance: Option<BlockId>,
     /// Panel visibility state for the workbench shell (v0.22.0).
     panel_visibility: PanelVisibility,
+    layer_states: Vec<(String, bool, bool)>,
     /// Runtime theme mode (v0.22.0).
     theme_mode: theme::ThemeMode,
     /// Canvas hover hints state (v0.22.0).
@@ -162,6 +163,7 @@ impl LintelApp {
             theme_mode: saved.theme_mode,
             canvas_hints: crate::canvas::CanvasHints::default(),
             active_sheet: None,
+            layer_states: saved.layer_states,
             showing_settings: false,
         };
         // One quiet check at startup; it fails soft when offline and never
@@ -675,14 +677,15 @@ impl LintelApp {
         }
     }
 
-    /// Write the current theme mode and panel visibility to the user's
-    /// settings file (v0.22.1, T-225). Called after every settings-affecting
+    /// Write the current theme mode, panel visibility and layer states to the user's
+    /// settings file (v0.22.1, T-225/T-227). Called after every settings-affecting
     /// mutation. A failure is logged to the status bar area only — a full
     /// disk must not crash the app (never-crash discipline).
     fn persist_settings(&mut self) {
         let snapshot = AppSettings {
             theme_mode: self.theme_mode,
             panel_visibility: self.panel_visibility.clone(),
+            layer_states: self.layer_states.clone(),
         };
         if let Err(reason) = snapshot.save() {
             self.status = Some(format!("Could not save settings: {reason}"));

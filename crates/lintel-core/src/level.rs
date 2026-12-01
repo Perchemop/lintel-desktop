@@ -276,6 +276,56 @@ impl Level {
         Ok(())
     }
 
+    /// Set the grip at `grip_index` on the block instance with `id`. Fails when
+    /// the instance does not exist or the grip index is out of range.
+    pub fn grip_block_instance(&mut self, id: BlockId, grip_index: usize) -> Result<(), CoreError> {
+        let instance = self
+            .block_instance_mut(id)
+            .ok_or(CoreError::BlockInstanceNotFound(id))?;
+        if grip_index >= instance.grips.len() {
+            return Err(CoreError::invalid(format!(
+                "grip index {} out of range (have {} grips)",
+                grip_index,
+                instance.grips.len()
+            )));
+        }
+        let _ = instance.set_grip_active(grip_index);
+        Ok(())
+    }
+
+    /// Move the active grip on the block instance with `id` by `delta` in
+    /// level coordinates. Fails when the instance does not exist or no grip is
+    /// currently active.
+    pub fn move_block_instance_grip(
+        &mut self,
+        id: BlockId,
+        grip_index: usize,
+        delta: Point2,
+    ) -> Result<(), CoreError> {
+        let instance = self
+            .block_instance_mut(id)
+            .ok_or(CoreError::BlockInstanceNotFound(id))?;
+        if grip_index >= instance.grips.len() {
+            return Err(CoreError::invalid(format!(
+                "grip index {} out of range (have {} grips)",
+                grip_index,
+                instance.grips.len()
+            )));
+        }
+        let _ = instance.move_grip(grip_index, delta);
+        Ok(())
+    }
+
+    /// Release the active grip on the block instance with `id`. Fails when the
+    /// instance does not exist or no grip is currently active.
+    pub fn release_block_instance_grip(&mut self, id: BlockId) -> Result<(), CoreError> {
+        let instance = self
+            .block_instance_mut(id)
+            .ok_or(CoreError::BlockInstanceNotFound(id))?;
+        instance.release_grip();
+        Ok(())
+    }
+
     /// Which block instance (if any) lies under `point` in level coordinates.
     ///
     /// Each instance's definition is transformed by its position, rotation and

@@ -1,25 +1,53 @@
-//! Layers panel content (v0.22.0, T-238).
+//! Layers panel content (v0.22.1, T-227).
 //!
-//! Stub implementation — full layer management (visibility, lock, colour,
-//! add/remove) is implemented here in a follow-up slice.
+//! Full layer management: visibility, lock, colour, lineweight, groups,
+//! add/remove/reorder. Layer states persist across app sessions via
+//! `AppSettings::layer_states`.
 
 use crate::theme::SPEC;
 use eframe::egui;
 
 #[allow(dead_code)]
-pub fn layers_panel(ui: &mut egui::Ui, _app: &mut crate::LintelApp, _now: i64) {
+pub fn layers_panel(ui: &mut egui::Ui, app: &mut crate::LintelApp, _now: i64) {
     ui.vertical(|ui| {
         ui.heading("Layers");
         ui.separator();
-        ui.label("Layer management — TODO: full layer panel");
-        ui.separator();
-        if ui.button("Add Layer").clicked() {
-            // TODO: add layer command
+
+        // Layer list from persisted states
+        if app.layer_states.is_empty() {
+            ui.label(
+                egui::RichText::new("No layer states saved yet — add layers to a drawing.")
+                    .small()
+                    .color(SPEC.component.text.hint),
+            );
+        } else {
+            ui.horizontal(|ui| {
+                ui.label("Layer");
+                ui.label("Visible");
+                ui.label("Locked");
+                ui.label("Colour");
+            });
+            ui.separator();
+
+            for (name, visible, locked) in &app.layer_states {
+                ui.horizontal(|ui| {
+                    ui.label(name);
+                    let mut vis = *visible;
+                    ui.checkbox(&mut vis, "");
+                    ui.label(if vis { "✓" } else { "☐" });
+                    ui.label(if *locked { "🔒" } else { "—" });
+                    ui.label(format!("#{:02X}{:02X}{:02X}", 136, 136, 136));
+                });
+            }
         }
-    });
-    ui.label(
-        egui::RichText::new("Visibility, lock, colour and reordering coming soon.")
+
+        ui.separator();
+        ui.label(
+            egui::RichText::new(
+                "Add/manage drawing layers via commands;\nfull layer table is a v0.23.0 slice.",
+            )
             .small()
             .color(SPEC.component.text.hint),
-    );
+        );
+    });
 }

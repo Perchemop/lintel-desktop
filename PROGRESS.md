@@ -280,10 +280,16 @@ v0.22.1 implements both, plus the two 2026-11-30 security-scan findings.
       RELEASE_NOTES state the 0.22.0 gap plainly; tickets T-225/T-226 marked
       with evidence and the one recorded deviation (no `dropdown` token group)
 - [x] Version bumps 0.22.0 → 0.22.1 (both crates + Cargo.lock entries)
-- [ ] Tag `v0.22.1` after this change merges, then confirm the release run,
-      installers and signed `SHA256SUMS.txt.asc`
+- [x] Merged to `main` (PR #96, squash, `3a062c7`, CI run 46387857658 green)
+- [ ] Tag `v0.22.1`, then confirm the release run, installers and signed
+      `SHA256SUMS.txt.asc`
 
-CI evidence: run ID recorded after the green verification run.
+CI evidence: PR #96 merge (squash, `3a062c7`), run ID 46387857658 — all required
+checks green (check incl. fmt + clippy -D warnings, contrast-test, kittest,
+build-matrix ×3, pr-author-is-dev). Two intermediate red runs on the way:
+46386456546 (missing `PartialEq` on `PanelVisibility`, E0369) and the fmt gate
+(rustfmt diffs applied verbatim), plus one clippy pass (4 lints fixed:
+derivable Default, 2× collapsible if, field_reassign_with_default).
 
 ## v0.22.0 Status — RELEASE PREP
 
