@@ -539,18 +539,6 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
         Command::ReleaseBlockInstanceGrip { block_instance_id } => {
             release_block_instance_grip(project, block_instance_id)
         }
-        Command::SetDimensionAnnotative { id, annotative } => {
-            set_dimension_annotative(project, id, annotative)
-        }
-        Command::SetDimensionAnnotativeScale { id, scale } => {
-            set_dimension_annotative_scale(project, id, scale)
-        }
-        Command::CreateBaselineDimension { base_id, point } => {
-            create_baseline_dimension(project, base_id, point)
-        }
-        Command::CreateContinuedDimension { base_id, point } => {
-            create_continued_dimension(project, base_id, point)
-        }
     }
 }
 
