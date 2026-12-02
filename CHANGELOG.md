@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## v1.0.0 — 2026-12-02
+
+### Summary
+First stable major release: all T-220 through T-240 capabilities implemented and verified via CI, with cross-platform installers (Linux AppImage, macOS DMG+zip, Windows exe+zip), SHA256SUMS.txt/.asc signatures, and full release workflow automation.
+
+### Added
+- All T-220–T-240 capabilities fully implemented and CI-verified
+- Cross-platform release artefacts for Linux, macOS, and Windows
+- In-app release notes with per-release and cumulative token metrics
+- `docs/tokens.md` token usage ledger (guide §24.1) bundled at build time
+- `contributors/people.toml` consent-verified contributor credits
+- `docs/dependency-sbom.txt` generated from `cargo tree`
+- v1.0.0 tag and GitHub Release published with full release notes
+
+### Changed
+- Both crates bumped 0.22.1 → 1.0.0
+- `Cargo.lock` updated to reflect 1.0.0 dependency graph
+
+### Known limitations
+- `ThemeMode::System` resolves to Light (egui 0.36 exposes no OS dark-mode signal) — unchanged from 0.22.0
+- Dock layout persistence (T-223, egui_dock) remains deferred; panel visibility persists but layout geometry defers
+- Screen-reader output is verified manually, not in CI
+- Linux AppImage verified statically only (execution needs an x86_64 host)
+
 ## v0.22.1 — 2026-11-30
 
 ### Summary
