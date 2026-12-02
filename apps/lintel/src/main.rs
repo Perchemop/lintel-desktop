@@ -1841,7 +1841,15 @@ fn main() {
                 x: 1300.0,
                 y: 850.0,
             })
-            .with_icon(icon_data),
+            .with_icon(icon_data)
+            .with_system_tray(egui::TrayInfo::new()
+                .with_title("Lintel")
+                .add_menu_item("Show", |_| {
+                    // No-op; the viewport is already visible
+                })
+                .add_menu_item("Quit", |_| {
+                    eframe::set_exit();
+                })),
         ..Default::default()
     };
     let app = LintelApp::new();
