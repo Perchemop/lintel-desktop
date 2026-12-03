@@ -59,7 +59,7 @@ pub fn layers_panel(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) {
 
         // Render ungrouped layers.
         let ungrouped: Vec<&CoreLayer> = layers.iter().filter(|l| {
-            !group_order.iter().any(|gid| {
+            !group_order.iter().any(|_gid| {
                 groups.iter().any(|g| g.layer_ids.contains(&l.id))
             })
         }).collect();
@@ -94,8 +94,7 @@ fn render_empty_state(ui: &mut egui::Ui, app: &mut crate::LintelApp) {
         ui.add_space(8.0);
         let btn = egui::Button::new("Create Layer")
             .min_size(egui::vec2(100.0, 28.0));
-        let resp = ui.add(btn);
-        resp.on_hover_text("Add the first drawing layer");
+        let resp = ui.add(btn).on_hover_text("Add the first drawing layer");
         if resp.clicked() {
             let _ = app.doc.apply(
                 Command::CreateLayer {
@@ -195,9 +194,9 @@ fn render_layer_row(
     let mut locked = layer.locked;
     let mut printable = layer.printable;
     let default_rgb = Rgb::new(
-        SPEC.component.text.primary.r,
-        SPEC.component.text.primary.g,
-        SPEC.component.text.primary.b,
+        SPEC.component.text.primary.r(),
+        SPEC.component.text.primary.g(),
+        SPEC.component.text.primary.b(),
     );
     let color = layer.color.unwrap_or(default_rgb);
     let linetype_label = layer.linetype.label();
@@ -211,8 +210,8 @@ fn render_layer_row(
         let vis_btn = egui::Button::new(egui::RichText::new(if visible { "👁" } else { "🙈" }))
             .fill(egui::Color32::TRANSPARENT)
             .min_size(egui::vec2(24.0, 24.0));
-        let vis_resp = ui.add(vis_btn);
-        vis_resp.on_hover_text(if visible { "Visible" } else { "Hidden" });
+        let vis_resp =
+            ui.add(vis_btn).on_hover_text(if visible { "Visible" } else { "Hidden" });
         if vis_resp.clicked() {
             visible = !visible;
             let _ = app.doc.apply(
@@ -231,8 +230,8 @@ fn render_layer_row(
         let lock_btn = egui::Button::new(egui::RichText::new(if locked { "🔒" } else { "🔓" }))
             .fill(egui::Color32::TRANSPARENT)
             .min_size(egui::vec2(24.0, 24.0));
-        let lock_resp = ui.add(lock_btn);
-        lock_resp.on_hover_text(if locked { "Locked" } else { "Unlocked" });
+        let lock_resp =
+            ui.add(lock_btn).on_hover_text(if locked { "Locked" } else { "Unlocked" });
         if lock_resp.clicked() {
             locked = !locked;
             let _ = app.doc.apply(
@@ -269,15 +268,15 @@ fn render_layer_row(
         } else {
             let name_label = egui::RichText::new(&layer.name).color(if locked {
                 egui::Color32::from_rgb(
-                    SPEC.component.text.muted.r,
-                    SPEC.component.text.muted.g,
-                    SPEC.component.text.muted.b,
+                    SPEC.component.text.muted.r(),
+                    SPEC.component.text.muted.g(),
+                    SPEC.component.text.muted.b(),
                 )
             } else {
                 egui::Color32::from_rgb(
-                    SPEC.component.text.primary.r,
-                    SPEC.component.text.primary.g,
-                    SPEC.component.text.primary.b,
+                    SPEC.component.text.primary.r(),
+                    SPEC.component.text.primary.g(),
+                    SPEC.component.text.primary.b(),
                 )
             });
             let name_btn = egui::Button::new(name_label)
@@ -370,9 +369,9 @@ fn render_ungrouped_header(ui: &mut egui::Ui) {
         egui::RichText::new("Ungrouped")
             .small()
             .color(egui::Color32::from_rgb(
-                SPEC.component.text.muted.r,
-                SPEC.component.text.muted.g,
-                SPEC.component.text.muted.b,
+                SPEC.component.text.muted.r(),
+                SPEC.component.text.muted.g(),
+                SPEC.component.text.muted.b(),
             )),
     );
 }
@@ -400,9 +399,9 @@ fn render_footer(ui: &mut egui::Ui, app: &mut crate::LintelApp) {
                 egui::RichText::new("Double-click a name to rename")
                     .small()
                     .color(egui::Color32::from_rgb(
-                        SPEC.component.text.hint.r,
-                        SPEC.component.text.hint.g,
-                        SPEC.component.text.hint.b,
+                        SPEC.component.text.hint.r(),
+                        SPEC.component.text.hint.g(),
+                        SPEC.component.text.hint.b(),
                     )),
             );
         });
@@ -423,9 +422,9 @@ fn render_colour_picker(
             let level = app.doc.project().active_level().expect("level");
             let layer = level.layer(layer_id).expect("layer");
             let default_rgb = Rgb::new(
-                SPEC.component.text.primary.r,
-                SPEC.component.text.primary.g,
-                SPEC.component.text.primary.b,
+                SPEC.component.text.primary.r(),
+                SPEC.component.text.primary.g(),
+                SPEC.component.text.primary.b(),
             );
             let current = layer.color.unwrap_or(default_rgb);
             let mut egui_color = [current.r, current.g, current.b];
