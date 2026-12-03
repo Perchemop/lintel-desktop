@@ -494,9 +494,10 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
         Command::AssignLayerToGroup { layer_id, group_id } => {
             assign_layer_to_group(project, layer_id, group_id)
         }
-        Command::SetLayerGroupCollapsed { group_id, collapsed } => {
-            set_layer_group_collapsed(project, group_id, collapsed)
-        }
+        Command::SetLayerGroupCollapsed {
+            group_id,
+            collapsed,
+        } => set_layer_group_collapsed(project, group_id, collapsed),
         Command::SaveLayerState { name } => save_layer_state(project, name),
         Command::RestoreLayerState { name } => restore_layer_state(project, name),
         Command::DeleteLayerState { name } => delete_layer_state(project, name),
@@ -3045,14 +3046,7 @@ mod tests {
             },
         )
         .expect("save state");
-        assert_eq!(
-            project
-                .active_level()
-                .expect("level")
-                .layer_states
-                .len(),
-            1
-        );
+        assert_eq!(project.active_level().expect("level").layer_states.len(), 1);
 
         apply_command(
             &mut project,
@@ -3094,14 +3088,7 @@ mod tests {
             },
         )
         .expect("delete state");
-        assert_eq!(
-            project
-                .active_level()
-                .expect("level")
-                .layer_states
-                .len(),
-            0
-        );
+        assert_eq!(project.active_level().expect("level").layer_states.len(), 0);
         let error = apply_command(
             &mut project,
             Command::DeleteLayerState {
