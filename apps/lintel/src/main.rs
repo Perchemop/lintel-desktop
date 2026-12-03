@@ -98,6 +98,8 @@ pub struct LintelApp {
     /// Panel visibility state for the workbench shell (v0.22.0).
     panel_visibility: PanelVisibility,
     layer_states: Vec<(String, bool, bool)>,
+    saved_layer_states: Vec<lintel_core::LayerState>,
+    current_layer_state: Option<String>,
     /// Runtime theme mode (v0.22.0).
     theme_mode: theme::ThemeMode,
     /// Canvas hover hints state (v0.22.0).
@@ -164,11 +166,23 @@ impl LintelApp {
             canvas_hints: crate::canvas::CanvasHints::default(),
             active_sheet: None,
             layer_states: saved.layer_states,
+            saved_layer_states: saved.saved_layer_states,
+            current_layer_state: saved.current_layer_state,
             showing_settings: false,
         };
         // One quiet check at startup; it fails soft when offline and never
         // blocks the UI thread.
         app.start_update_check();
+
+        // Restore the current layer state if one was saved (T-227e).
+        if let Some(ref state_name) = app.current_layer_state {
+            if let Some(state) = app.saved_layer_states.iter().find(|s| s.name == *state_name) {
+                if let Some(level) = app.doc.project().active_level_mut() {
+                    state.restore_to_layers(&mut level.layers);
+                }
+            }
+        }
+
         app
     }
 
@@ -638,6 +652,32 @@ impl eframe::App for LintelApp {
         // Command palette renders as a modal overlay on the context.
         crate::command_palette::show(ui.ctx(), self, now);
     }
+
+    fn on_exit(&mut self, _frame: &mut eframe::Frame) {
+        // Auto-save the current level's layer configuration as the active
+        // state so it can be restored on the next start (T-227e).
+        if let Some(level) = self.doc.project().active_level() {
+            let snapshots: Vec<lintel_core::LayerSnapshot> = level
+                .layers
+                .iter()
+                .map(lintel_core::LayerSnapshot::from_layer)
+                .collect();
+            let state = lintel_core::LayerState::new("auto-saved", &snapshots);
+            // Replace any existing auto-saved state.
+            if let Some(pos) = self
+                .saved_layer_states
+                .iter()
+                .position(|s| s.name == "auto-saved")
+            {
+                self.saved_layer_states[pos] = state;
+            } else {
+                self.saved_layer_states.push(state);
+            }
+            self.current_layer_state = Some("auto-saved".to_string());
+        }
+        // Persist settings (fail soft; never crash on exit).
+        let _ = self.persist_settings();
+    }
 }
 
 impl LintelApp {
@@ -686,6 +726,8 @@ impl LintelApp {
             theme_mode: self.theme_mode,
             panel_visibility: self.panel_visibility.clone(),
             layer_states: self.layer_states.clone(),
+            saved_layer_states: self.saved_layer_states.clone(),
+            current_layer_state: self.current_layer_state.clone(),
         };
         if let Err(reason) = snapshot.save() {
             self.status = Some(format!("Could not save settings: {reason}"));
