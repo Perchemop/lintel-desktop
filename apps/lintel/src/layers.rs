@@ -7,7 +7,8 @@
 
 use crate::theme::SPEC;
 use eframe::egui;
-use lintel_core::{Command, LayerGroupId, LayerId, LayerProperty, Linetype, Rgb};
+use lintel_core::{layer::Layer as CoreLayer, Command, LayerGroupId, LayerId, LayerProperty, Linetype, Rgb};
+use lintel_core::level::Level;
 
 /// Which UI element (if any) is being inline-edited.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,7 +19,6 @@ pub enum EditTarget {
     GroupName(LayerGroupId),
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn layers_panel(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) {
     let Some(level) = app.doc.project().active_level() else {
         ui.label("No active level");
@@ -43,7 +43,7 @@ pub fn layers_panel(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) {
         let group_order = &level.layer_group_order;
         let groups_by_id: std::collections::HashMap<_, _> =
             level.layer_groups.iter().map(|g| (g.id, g)).collect();
-        let ungrouped: Vec<&lintel_core::Layer> = level.ungrouped_layers();
+        let ungrouped: Vec<&CoreLayer> = level.ungrouped_layers();
 
         // Render groups.
         for group_id in group_order {
@@ -73,18 +73,19 @@ fn render_empty_state(ui: &mut egui::Ui, app: &mut crate::LintelApp) {
         ui.label(
             egui::RichText::new("No layers yet — create a layer to start")
                 .small()
-                .color(SPEC.component.muted_text),
+                .color(SPEC.component.text.muted),
         );
         ui.add_space(8.0);
-        if ui
-            .button("Create Layer")
+        let btn = egui::Button::new("Create Layer")
             .min_size(egui::vec2(100.0, 28.0))
-            .on_hover_text("Add the first drawing layer")
-            .clicked()
-        {
+            .on_hover_text("Add the first drawing layer");
+        if ui.add(btn).clicked() {
             let _ = app.doc.apply(
                 Command::CreateLayer {
                     name: "Layer 1".to_string(),
+                    color: None,
+                    linetype: Linetype::Continuous,
+                    lineweight_mm: 0.25,
                 },
                 now_epoch_s(),
             );
@@ -113,14 +114,13 @@ fn render_table_header(ui: &mut egui::Ui) {
 fn render_group_row(
     ui: &mut egui::Ui,
     app: &mut crate::LintelApp,
-    level: &lintel_core::Level,
+    level: &Level,
     group: &lintel_core::LayerGroup,
     now: i64,
 ) {
     let group_name = group.name.clone();
 
     egui::CollapsingHeader::new(&group_name)
-        .id_source(group.id)
         .default_open(!group.is_collapsed)
         .show(ui, |ui| {
             ui.indent("layers_group", |ui| {
@@ -132,35 +132,62 @@ fn render_group_row(
             });
         });
 
-    // Context menu on the group header area.
-    ui.context_menu(|ui| {
-        render_group_context_menu(ui, app, group.id, &group_name, now);
-    });
+    // Rename group inline when edit target matches.
+    if app.layer_edit_target == Some(EditTarget::GroupName(group.id)) {
+        render_group_name_editor(ui, app, group.id, &group_name, now);
+    }
+}
+
+/// Render inline name editor for a group.
+fn render_group_name_editor(
+    ui: &mut egui::Ui,
+    app: &mut crate::LintelApp,
+    group_id: LayerGroupId,
+    current_name: &str,
+    now: i64,
+) {
+    let mut name = current_name.to_string();
+    let resp = ui.text_edit_singleline(&mut name);
+    if resp.lost_focus() || resp.ctx().input(|i| i.key_pressed(egui::Key::Enter)) {
+        if !name.trim().is_empty() && name != current_name {
+            let _ = app.doc.apply(
+                Command::RenameLayerGroup {
+                    group_id,
+                    name: name.clone(),
+                },
+                now,
+            );
+        }
+        app.layer_edit_target = None;
+        app.persist_settings();
+    } else if resp.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
+        app.layer_edit_target = None;
+    }
+    resp.request_focus();
 }
 
 /// Render a single layer row.
 fn render_layer_row(
     ui: &mut egui::Ui,
     app: &mut crate::LintelApp,
-    level: &lintel_core::Level,
-    layer: &lintel_core::Layer,
+    level: &Level,
+    layer: &CoreLayer,
     now: i64,
 ) {
     let is_default = layer.id == LayerId::DEFAULT;
     let mut visible = layer.visible;
     let mut locked = layer.locked;
     let mut printable = layer.printable;
-    let color = layer.color.unwrap_or(SPEC.component.body_text);
+    let color = layer.color.unwrap_or(SPEC.component.text.primary);
     let linetype_label = layer.linetype.label();
     let lineweight = layer.lineweight_mm;
 
     // Inline name editing.
-    let editing_name = matches!(app.layer_edit_target, Some(EditTarget::LayerName(layer.id)));
+    let editing_name = app.layer_edit_target == Some(EditTarget::LayerName(layer.id));
 
     ui.horizontal(|ui| {
-        // Visibility (eye icon).
-        let vis_icon = if visible { "👁" } else { "🙈" };
-        let vis_btn = egui::Button::new(egui::RichText::new(vis_icon))
+        // Visibility toggle.
+        let vis_btn = egui::Button::new(egui::RichText::new(if visible { "👁" } else { "🙈" }))
             .fill(egui::Color32::TRANSPARENT)
             .min_size(egui::vec2(24.0, 24.0));
         if ui.add(vis_btn).clicked() {
@@ -177,9 +204,8 @@ fn render_layer_row(
         ui.label(if visible { "✓" } else { "✗" })
             .on_hover_text(if visible { "Visible" } else { "Hidden" });
 
-        // Lock.
-        let lock_icon = if locked { "🔒" } else { "🔓" };
-        let lock_btn = egui::Button::new(egui::RichText::new(lock_icon))
+        // Lock toggle.
+        let lock_btn = egui::Button::new(egui::RichText::new(if locked { "🔒" } else { "🔓" }))
             .fill(egui::Color32::TRANSPARENT)
             .min_size(egui::vec2(24.0, 24.0));
         if ui.add(lock_btn).clicked() {
@@ -200,7 +226,7 @@ fn render_layer_row(
         if editing_name {
             let mut name = layer.name.clone();
             let resp = ui.text_edit_singleline(&mut name);
-            if resp.lost_focus() || resp.input(|i| i.key_pressed(egui::Key::Enter)) {
+            if resp.lost_focus() || resp.ctx().input(|i| i.key_pressed(egui::Key::Enter)) {
                 if !name.trim().is_empty() && name != layer.name {
                     let _ = app.doc.apply(
                         Command::SetLayerProperty {
@@ -212,15 +238,15 @@ fn render_layer_row(
                 }
                 app.layer_edit_target = None;
                 app.persist_settings();
-            } else if resp.input(|i| i.key_pressed(egui::Key::Escape)) {
+            } else if resp.ctx().input(|i| i.key_pressed(egui::Key::Escape)) {
                 app.layer_edit_target = None;
             }
             resp.request_focus();
         } else {
             let name_label = egui::RichText::new(&layer.name).color(if locked {
-                SPEC.component.text.disabled
+                SPEC.component.text.muted
             } else {
-                SPEC.component.body_text
+                SPEC.component.text.primary
             });
             let name_btn = egui::Button::new(name_label)
                 .fill(egui::Color32::TRANSPARENT)
@@ -318,107 +344,11 @@ fn render_layer_row(
             app.persist_settings();
         }
 
-        // Context menu on right-click of the row.
-        ui.context_menu(|ui| {
-            render_layer_context_menu(ui, app, layer, now);
-        });
+        // Inline actions for default-layer restrictions.
+        if is_default {
+            ui.label("default layer");
+        }
     });
-}
-
-/// Layer context menu (right-click on a layer row).
-fn render_layer_context_menu(
-    ui: &mut egui::Ui,
-    app: &mut crate::LintelApp,
-    layer: &lintel_core::Layer,
-    now: i64,
-) {
-    let is_default = layer.id == LayerId::DEFAULT;
-
-    if ui.button("Rename layer (F2)").clicked() {
-        app.layer_edit_target = Some(EditTarget::LayerName(layer.id));
-        ui.close_menu();
-    }
-    ui.separator();
-
-    if ui.button("Save layer state").clicked() {
-        let default_name = format!("State for {}", layer.name);
-        let _ = app
-            .doc
-            .apply(Command::SaveLayerState { name: default_name }, now);
-        app.persist_settings();
-        ui.close_menu();
-    }
-    if ui.button("Restore layer state").clicked() {
-        let level = app.doc.project().active_level().expect("level");
-        let states: Vec<String> = level.layer_states.iter().map(|s| s.name.clone()).collect();
-        if states.is_empty() {
-            ui.label("No saved states");
-        } else {
-            for name in states {
-                if ui.button(&name).clicked() {
-                    let _ = app.doc.apply(Command::RestoreLayerState { name }, now);
-                    app.persist_settings();
-                    ui.close_menu();
-                }
-            }
-        }
-    }
-    ui.separator();
-
-    if !is_default {
-        if ui.button("Create group from selection").clicked() {
-            let _ = app.doc.apply(
-                Command::CreateLayerGroup {
-                    name: format!("Group for {}", layer.name),
-                    parent: None,
-                },
-                now,
-            );
-            app.persist_settings();
-            ui.close_menu();
-        }
-        if ui.button("Assign to group").clicked() {
-            let level = app.doc.project().active_level().expect("level");
-            if level.layer_groups.is_empty() {
-                ui.label("No groups");
-            } else {
-                for group in &level.layer_groups {
-                    if ui.button(&group.name).clicked() {
-                        let _ = app.doc.apply(
-                            Command::AssignLayerToGroup {
-                                layer_id: layer.id,
-                                group_id: Some(group.id),
-                            },
-                            now,
-                        );
-                        app.persist_settings();
-                        ui.close_menu();
-                    }
-                }
-                ui.separator();
-                if ui.button("Ungroup").clicked() {
-                    let _ = app.doc.apply(
-                        Command::AssignLayerToGroup {
-                            layer_id: layer.id,
-                            group_id: None,
-                        },
-                        now,
-                    );
-                    app.persist_settings();
-                    ui.close_menu();
-                }
-            }
-        }
-        if ui.button("Delete layer (Del)").clicked() {
-            let _ = app
-                .doc
-                .apply(Command::DeleteLayer { layer_id: layer.id }, now);
-            app.persist_settings();
-            ui.close_menu();
-        }
-    } else {
-        ui.label("Default layer cannot be deleted or grouped");
-    }
 }
 
 /// Render the ungrouped layers section header.
@@ -426,25 +356,34 @@ fn render_ungrouped_header(ui: &mut egui::Ui) {
     ui.label(
         egui::RichText::new("Ungrouped")
             .small()
-            .color(SPEC.component.muted_text),
+            .color(SPEC.component.text.muted),
     );
 }
 
 /// Render the footer with an Add Layer button.
 fn render_footer(ui: &mut egui::Ui, app: &mut crate::LintelApp) {
     ui.horizontal(|ui| {
-        if ui.button("Add Layer").clicked() {
+        let btn = egui::Button::new("Add Layer").min_size(egui::vec2(80.0, 24.0));
+        if ui.add(btn).clicked() {
             let next_name = next_layer_name(app);
             let _ = app
                 .doc
-                .apply(Command::CreateLayer { name: next_name }, now_epoch_s());
+                .apply(
+                    Command::CreateLayer {
+                        name: next_name,
+                        color: None,
+                        linetype: Linetype::Continuous,
+                        lineweight_mm: 0.25,
+                    },
+                    now_epoch_s(),
+                );
             app.persist_settings();
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(
-                egui::RichText::new("Right-click a layer or group for more options")
+                egui::RichText::new("Double-click a name to rename")
                     .small()
-                    .color(SPEC.component.hint_text),
+                    .color(SPEC.component.text.hint),
             );
         });
     });
@@ -463,19 +402,17 @@ fn render_colour_picker(
         .show(ui.ctx(), |ui| {
             let level = app.doc.project().active_level().expect("level");
             let layer = level.layer(layer_id).expect("layer");
-            let mut color = layer.color.unwrap_or(SPEC.component.body_text);
-            egui::color_picker::color_edit_button_rgba(ui, &mut color);
+            let current = layer.color.unwrap_or(SPEC.component.text.primary);
+            let mut egui_color = egui::Color32::from_rgb(current.r, current.g, current.b);
+            egui::color_picker::color_edit_button_srgb(ui, &mut egui_color);
             ui.separator();
             ui.horizontal(|ui| {
                 if ui.button("Apply").clicked() {
+                    let new_rgb = Rgb::new(egui_color.r(), egui_color.g(), egui_color.b());
                     let _ = app.doc.apply(
                         Command::SetLayerProperty {
                             layer_id,
-                            property: LayerProperty::Color(Rgb::new(
-                                color.r(),
-                                color.g(),
-                                color.b(),
-                            )),
+                            property: LayerProperty::Color(Some(new_rgb)),
                         },
                         now,
                     );
@@ -487,32 +424,6 @@ fn render_colour_picker(
                 }
             });
         });
-}
-
-/// Group context menu (right-click on group header).
-fn render_group_context_menu(
-    ui: &mut egui::Ui,
-    app: &mut crate::LintelApp,
-    group_id: LayerGroupId,
-    group_name: &str,
-    now: i64,
-) {
-    if ui.button("Rename group").clicked() {
-        app.layer_edit_target = Some(EditTarget::GroupName(group_id));
-        ui.close_menu();
-    }
-    ui.separator();
-    if ui.button("Delete group").clicked() {
-        let _ = app.doc.apply(
-            Command::DeleteLayerGroup {
-                group_id,
-                reassign_children: true,
-            },
-            now,
-        );
-        app.persist_settings();
-        ui.close_menu();
-    }
 }
 
 /// Compute the next unused layer name.
