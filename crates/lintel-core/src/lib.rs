@@ -50,7 +50,10 @@ pub use ids::{
 };
 pub use join::{Hit, PlanGeometry};
 pub use label::PlanLabel;
-pub use layer::{EntitySelector, EntityStyle, Layer, LayerGroup, LayerGroupId, LayerProperty, LayerPropertyChange, LayerSnapshot, LayerState, Linetype, Rgb};
+pub use layer::{
+    EntitySelector, EntityStyle, Layer, LayerGroup, LayerProperty, LayerPropertyChange,
+    LayerSnapshot, LayerState, Linetype, Rgb,
+};
 pub use measurements::{LevelTotals, Measurements, ProjectTotals};
 pub use project::Project;
 pub use room::Room;
