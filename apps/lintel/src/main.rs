@@ -108,6 +108,10 @@ pub struct LintelApp {
     active_sheet: Option<String>,
     /// Settings dialog open flag.
     showing_settings: bool,
+    /// Layer being inline-edited (name), if any (T-227f).
+    layer_edit_target: Option<crate::layers::EditTarget>,
+    /// Layer whose colour picker is open, if any (T-227f).
+    layer_colour_picker: Option<lintel_core::LayerId>,
 }
 
 /// Project a pointer position onto a wall's centreline and return the
@@ -169,6 +173,8 @@ impl LintelApp {
             saved_layer_states: saved.saved_layer_states,
             current_layer_state: saved.current_layer_state,
             showing_settings: false,
+            layer_edit_target: None,
+            layer_colour_picker: None,
         };
         // One quiet check at startup; it fails soft when offline and never
         // blocks the UI thread.
@@ -641,6 +647,14 @@ impl eframe::App for LintelApp {
                 self.canvas_panel(ui, now);
             });
             ui.separator();
+
+            // Panel content area (below activity bar + canvas row).
+            ui.separator();
+            ui.collapsing("Layer Panel", |ui| {
+                if self.panel_visible(panels::Panel::Layers) {
+                    crate::layers::layers_panel(ui, self, now);
+                }
+            });
 
             // Status bar (bottom row)
             ui.horizontal(|ui| {
