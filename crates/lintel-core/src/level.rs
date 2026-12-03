@@ -15,9 +15,7 @@ use crate::ids::{
     ConstructionId, DimensionId, LabelId, LayerGroupId, LayerId, LevelId, OpeningId, WallId,
 };
 use crate::label::PlanLabel;
-use crate::layer::{
-    EntitySelector, EntityStyle, Layer, LayerGroup, LayerSnapshot, LayerState,
-};
+use crate::layer::{EntitySelector, EntityStyle, Layer, LayerGroup, LayerSnapshot, LayerState};
 use crate::opening::Opening;
 use crate::wall::Wall;
 
@@ -260,12 +258,21 @@ impl Level {
     pub fn ungrouped_layers(&self) -> Vec<&Layer> {
         self.layers
             .iter()
-            .filter(|layer| !self.layer_groups.iter().any(|g| g.layer_ids.contains(&layer.id)))
+            .filter(|layer| {
+                !self
+                    .layer_groups
+                    .iter()
+                    .any(|g| g.layer_ids.contains(&layer.id))
+            })
             .collect()
     }
 
     /// Add a layer group. Fails when the name is taken or blank.
-    pub fn add_layer_group(&mut self, id: LayerGroupId, name: impl Into<String>) -> Result<(), CoreError> {
+    pub fn add_layer_group(
+        &mut self,
+        id: LayerGroupId,
+        name: impl Into<String>,
+    ) -> Result<(), CoreError> {
         let name = name.into();
         let trimmed = name.trim();
         if trimmed.is_empty() {
@@ -335,7 +342,11 @@ impl Level {
     /// Put a layer in a group (`Some`) or take it out (`None`). The default
     /// layer may not be grouped. Returns false when the layer or group does
     /// not exist, or the layer is the default.
-    pub fn assign_layer_to_group(&mut self, layer_id: LayerId, group_id: Option<LayerGroupId>) -> bool {
+    pub fn assign_layer_to_group(
+        &mut self,
+        layer_id: LayerId,
+        group_id: Option<LayerGroupId>,
+    ) -> bool {
         if layer_id == LayerId::DEFAULT {
             return false;
         }
@@ -400,7 +411,11 @@ impl Level {
             return Err(CoreError::invalid("layer state name cannot be empty"));
         }
         let state = LayerState::new(trimmed, &self.layers);
-        match self.layer_states.iter().position(|s| s.name.eq_ignore_ascii_case(trimmed)) {
+        match self
+            .layer_states
+            .iter()
+            .position(|s| s.name.eq_ignore_ascii_case(trimmed))
+        {
             Some(position) => self.layer_states[position] = state,
             None => self.layer_states.push(state),
         }
@@ -1201,20 +1216,32 @@ mod tests {
     #[test]
     fn layer_groups_are_created_found_and_renamed() {
         let mut level = Level::new(LevelId(1), "Level 0", 0.0);
-        level.add_layer_group(LayerGroupId(1), "Architectural").expect("create group");
+        level
+            .add_layer_group(LayerGroupId(1), "Architectural")
+            .expect("create group");
         assert!(level.layer_group(LayerGroupId(1)).is_some());
         assert!(level.layer_group_by_name("ARCHITECTURAL").is_some());
 
         // Duplicate names are rejected, blank names are rejected.
-        assert!(level.add_layer_group(LayerGroupId(2), "architectural").is_err());
+        assert!(
+            level
+                .add_layer_group(LayerGroupId(2), "architectural")
+                .is_err()
+        );
         assert!(level.add_layer_group(LayerGroupId(2), "   ").is_err());
 
-        level.rename_layer_group(LayerGroupId(1), "Architecture").expect("rename");
+        level
+            .rename_layer_group(LayerGroupId(1), "Architecture")
+            .expect("rename");
         assert_eq!(
             level.layer_group(LayerGroupId(1)).expect("group").name,
             "Architecture"
         );
-        assert!(level.rename_layer_group(LayerGroupId(9), "Missing").is_err());
+        assert!(
+            level
+                .rename_layer_group(LayerGroupId(9), "Missing")
+                .is_err()
+        );
         assert!(level.rename_layer_group(LayerGroupId(1), "   ").is_err());
     }
 
@@ -1223,7 +1250,9 @@ mod tests {
         let mut level = Level::new(LevelId(1), "Level 0", 0.0);
         level.layers.push(Layer::new(LayerId(2), "Walls"));
         level.layers.push(Layer::new(LayerId(3), "Doors"));
-        level.add_layer_group(LayerGroupId(1), "Architectural").expect("group");
+        level
+            .add_layer_group(LayerGroupId(1), "Architectural")
+            .expect("group");
 
         assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(1))));
         assert_eq!(level.layers_in_group(LayerGroupId(1)).len(), 1);
@@ -1249,9 +1278,16 @@ mod tests {
     fn removing_a_group_reassigns_children_and_keeps_layers() {
         let mut level = Level::new(LevelId(1), "Level 0", 0.0);
         level.layers.push(Layer::new(LayerId(2), "Walls"));
-        level.add_layer_group(LayerGroupId(1), "Parent").expect("parent");
-        level.add_layer_group(LayerGroupId(2), "Child").expect("child");
-        level.layer_group_mut(LayerGroupId(2)).expect("child").parent_id = Some(LayerGroupId(1));
+        level
+            .add_layer_group(LayerGroupId(1), "Parent")
+            .expect("parent");
+        level
+            .add_layer_group(LayerGroupId(2), "Child")
+            .expect("child");
+        level
+            .layer_group_mut(LayerGroupId(2))
+            .expect("child")
+            .parent_id = Some(LayerGroupId(1));
         assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(2))));
 
         assert!(level.remove_layer_group(LayerGroupId(1), true));
@@ -1266,8 +1302,12 @@ mod tests {
     #[test]
     fn group_order_controls_display() {
         let mut level = Level::new(LevelId(1), "Level 0", 0.0);
-        level.add_layer_group(LayerGroupId(1), "First").expect("first");
-        level.add_layer_group(LayerGroupId(2), "Second").expect("second");
+        level
+            .add_layer_group(LayerGroupId(1), "First")
+            .expect("first");
+        level
+            .add_layer_group(LayerGroupId(2), "Second")
+            .expect("second");
         // Table order is 1, 2; flip the display order.
         level.layer_group_order = vec![LayerGroupId(2), LayerGroupId(1)];
         let names: Vec<&str> = level
@@ -1294,7 +1334,10 @@ mod tests {
         assert!(level.layer(LayerId(2)).expect("layer").visible);
 
         // Restoring an unchanged state changes nothing.
-        assert_eq!(level.restore_layer_state("All Visible").expect("restore"), 0);
+        assert_eq!(
+            level.restore_layer_state("All Visible").expect("restore"),
+            0
+        );
 
         // Saving again with the same name replaces the state.
         level.layer_mut(LayerId(2)).expect("layer").visible = false;
@@ -1315,8 +1358,12 @@ mod tests {
     fn groups_and_states_survive_a_save_and_load() {
         let mut level = Level::new(LevelId(1), "Level 0", 0.0);
         level.layers.push(Layer::new(LayerId(2), "Walls"));
-        level.add_layer_group(LayerGroupId(1), "Architectural").expect("group");
-        level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(1))).expect("assign");
+        level
+            .add_layer_group(LayerGroupId(1), "Architectural")
+            .expect("group");
+        level
+            .assign_layer_to_group(LayerId(2), Some(LayerGroupId(1)))
+            .expect("assign");
         level.set_layer_group_collapsed(LayerGroupId(1), true);
         level.save_layer_state("Saved").expect("state");
 

@@ -46,7 +46,8 @@ pub use document::Document;
 pub use error::CoreError;
 pub use geom::{Bounds, Point2};
 pub use ids::{
-    ConstructionId, DimensionId, EntityId, LabelId, LayerGroupId, LayerId, LevelId, OpeningId, WallId,
+    ConstructionId, DimensionId, EntityId, LabelId, LayerGroupId, LayerId, LevelId, OpeningId,
+    WallId,
 };
 pub use join::{Hit, PlanGeometry};
 pub use label::PlanLabel;

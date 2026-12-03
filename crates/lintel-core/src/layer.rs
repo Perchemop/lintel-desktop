@@ -343,7 +343,11 @@ impl LayerGroup {
     }
 
     /// A new layer group with a parent.
-    pub fn new_with_parent(id: LayerGroupId, name: impl Into<String>, parent_id: LayerGroupId) -> Self {
+    pub fn new_with_parent(
+        id: LayerGroupId,
+        name: impl Into<String>,
+        parent_id: LayerGroupId,
+    ) -> Self {
         Self {
             id,
             name: name.into(),
@@ -732,7 +736,10 @@ mod tests {
     fn layer_snapshot_from_and_apply_to_layer() {
         let mut layer = Layer::new(LayerId(2), "Walls");
         layer.color = Some(Rgb::new(255, 0, 0));
-        layer.linetype = Linetype::Dashed { dash: 6.0, gap: 3.0 };
+        layer.linetype = Linetype::Dashed {
+            dash: 6.0,
+            gap: 3.0,
+        };
         layer.lineweight_mm = 0.5;
         layer.visible = false;
         layer.locked = true;
@@ -742,7 +749,13 @@ mod tests {
         assert_eq!(snapshot.layer_id, LayerId(2));
         assert_eq!(snapshot.name, "Walls");
         assert_eq!(snapshot.color, Some(Rgb::new(255, 0, 0)));
-        assert_eq!(snapshot.linetype, Linetype::Dashed { dash: 6.0, gap: 3.0 });
+        assert_eq!(
+            snapshot.linetype,
+            Linetype::Dashed {
+                dash: 6.0,
+                gap: 3.0
+            }
+        );
         assert_eq!(snapshot.lineweight_mm, 0.5);
         assert!(!snapshot.visible);
         assert!(snapshot.locked);
@@ -752,7 +765,13 @@ mod tests {
         snapshot.apply_to_layer(&mut target);
         assert_eq!(target.name, "Walls");
         assert_eq!(target.color, Some(Rgb::new(255, 0, 0)));
-        assert_eq!(target.linetype, Linetype::Dashed { dash: 6.0, gap: 3.0 });
+        assert_eq!(
+            target.linetype,
+            Linetype::Dashed {
+                dash: 6.0,
+                gap: 3.0
+            }
+        );
         assert_eq!(target.lineweight_mm, 0.5);
         assert!(!target.visible);
         assert!(target.locked);
