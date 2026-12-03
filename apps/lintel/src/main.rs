@@ -175,15 +175,14 @@ impl LintelApp {
         app.start_update_check();
 
         // Restore the current layer state if one was saved (T-227e).
-        if let Some(ref state_name) = app.current_layer_state {
-            if let Some(state) = app
+        if let Some(ref state_name) = app.current_layer_state
+            && let Some(state) = app
                 .saved_layer_states
                 .iter()
                 .find(|s| s.name == *state_name)
-            {
-                if let Some(level) = app.doc.project_mut().active_level_mut() {
-                    state.restore_to_layers(&mut level.layers);
-                }
+        {
+            if let Some(level) = app.doc.project_mut().active_level_mut() {
+                state.restore_to_layers(&mut level.layers);
             }
         }
 
@@ -675,7 +674,7 @@ impl eframe::App for LintelApp {
             self.current_layer_state = Some("auto-saved".to_string());
         }
         // Persist settings (fail soft; never crash on exit).
-        let _ = self.persist_settings();
+        self.persist_settings();
     }
 }
 
