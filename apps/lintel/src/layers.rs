@@ -7,7 +7,9 @@
 
 use crate::theme::SPEC;
 use eframe::egui;
-use lintel_core::{layer::Layer as CoreLayer, Command, LayerGroupId, LayerId, LayerProperty, Linetype, Rgb};
+use lintel_core::{
+    Command, LayerGroupId, LayerId, LayerProperty, Linetype, Rgb, layer::Layer as CoreLayer,
+};
 
 /// Which UI element (if any) is being inline-edited.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,11 +60,14 @@ pub fn layers_panel(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) {
         }
 
         // Render ungrouped layers.
-        let ungrouped: Vec<&CoreLayer> = layers.iter().filter(|l| {
-            !group_order.iter().any(|_gid| {
-                groups.iter().any(|g| g.layer_ids.contains(&l.id))
+        let ungrouped: Vec<&CoreLayer> = layers
+            .iter()
+            .filter(|l| {
+                !group_order
+                    .iter()
+                    .any(|_gid| groups.iter().any(|g| g.layer_ids.contains(&l.id)))
             })
-        }).collect();
+            .collect();
 
         if !ungrouped.is_empty() {
             render_ungrouped_header(ui);
@@ -92,8 +97,7 @@ fn render_empty_state(ui: &mut egui::Ui, app: &mut crate::LintelApp) {
                 .color(SPEC.component.text.muted),
         );
         ui.add_space(8.0);
-        let btn = egui::Button::new("Create Layer")
-            .min_size(egui::vec2(100.0, 28.0));
+        let btn = egui::Button::new("Create Layer").min_size(egui::vec2(100.0, 28.0));
         let resp = ui.add(btn).on_hover_text("Add the first drawing layer");
         if resp.clicked() {
             let _ = app.doc.apply(
@@ -183,12 +187,7 @@ fn render_group_name_editor(
 }
 
 /// Render a single layer row.
-fn render_layer_row(
-    ui: &mut egui::Ui,
-    app: &mut crate::LintelApp,
-    layer: &CoreLayer,
-    now: i64,
-) {
+fn render_layer_row(ui: &mut egui::Ui, app: &mut crate::LintelApp, layer: &CoreLayer, now: i64) {
     let is_default = layer.id == LayerId::DEFAULT;
     let mut visible = layer.visible;
     let mut locked = layer.locked;
@@ -210,8 +209,9 @@ fn render_layer_row(
         let vis_btn = egui::Button::new(egui::RichText::new(if visible { "👁" } else { "🙈" }))
             .fill(egui::Color32::TRANSPARENT)
             .min_size(egui::vec2(24.0, 24.0));
-        let vis_resp =
-            ui.add(vis_btn).on_hover_text(if visible { "Visible" } else { "Hidden" });
+        let vis_resp = ui
+            .add(vis_btn)
+            .on_hover_text(if visible { "Visible" } else { "Hidden" });
         if vis_resp.clicked() {
             visible = !visible;
             let _ = app.doc.apply(
@@ -230,8 +230,9 @@ fn render_layer_row(
         let lock_btn = egui::Button::new(egui::RichText::new(if locked { "🔒" } else { "🔓" }))
             .fill(egui::Color32::TRANSPARENT)
             .min_size(egui::vec2(24.0, 24.0));
-        let lock_resp =
-            ui.add(lock_btn).on_hover_text(if locked { "Locked" } else { "Unlocked" });
+        let lock_resp = ui
+            .add(lock_btn)
+            .on_hover_text(if locked { "Locked" } else { "Unlocked" });
         if lock_resp.clicked() {
             locked = !locked;
             let _ = app.doc.apply(
@@ -291,9 +292,10 @@ fn render_layer_row(
         ui.separator();
 
         // Colour picker button.
-        let colour_btn = egui::Button::new(egui::RichText::new("■")
-            .color(egui::Color32::from_rgb(color.r, color.g, color.b)))
-            .min_size(egui::vec2(28.0, 24.0));
+        let colour_btn = egui::Button::new(
+            egui::RichText::new("■").color(egui::Color32::from_rgb(color.r, color.g, color.b)),
+        )
+        .min_size(egui::vec2(28.0, 24.0));
         let colour_resp = ui.add(colour_btn);
         if colour_resp.clicked() {
             app.layer_colour_picker = Some(layer.id);
@@ -306,11 +308,23 @@ fn render_layer_row(
             .show_ui(ui, |ui| {
                 for lt in [
                     Linetype::Continuous,
-                    Linetype::Dashed { dash: 2.0, gap: 2.0 },
-                    Linetype::Hidden { dash: 1.0, gap: 1.0 },
-                    Linetype::Center { dash: 2.0, gap: 2.0 },
+                    Linetype::Dashed {
+                        dash: 2.0,
+                        gap: 2.0,
+                    },
+                    Linetype::Hidden {
+                        dash: 1.0,
+                        gap: 1.0,
+                    },
+                    Linetype::Center {
+                        dash: 2.0,
+                        gap: 2.0,
+                    },
                 ] {
-                    if ui.selectable_label(layer.linetype == lt, lt.label()).clicked() {
+                    if ui
+                        .selectable_label(layer.linetype == lt, lt.label())
+                        .clicked()
+                    {
                         let _ = app.doc.apply(
                             Command::SetLayerProperty {
                                 layer_id: layer.id,
@@ -325,11 +339,7 @@ fn render_layer_row(
 
         // Lineweight input.
         let mut weight = lineweight.clamp(0.0, 999.0);
-        let weight_resp = ui.add(
-            egui::DragValue::new(&mut weight)
-                .speed(0.05)
-                .suffix(" mm"),
-        );
+        let weight_resp = ui.add(egui::DragValue::new(&mut weight).speed(0.05).suffix(" mm"));
         if weight_resp.changed() {
             weight = weight.clamp(0.0, 999.0);
             if weight != lineweight {
