@@ -1361,9 +1361,7 @@ mod tests {
         level
             .add_layer_group(LayerGroupId(1), "Architectural")
             .expect("group");
-        level
-            .assign_layer_to_group(LayerId(2), Some(LayerGroupId(1)))
-            .expect("assign");
+        assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(1))));
         level.set_layer_group_collapsed(LayerGroupId(1), true);
         level.save_layer_state("Saved").expect("state");
 
