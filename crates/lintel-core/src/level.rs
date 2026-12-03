@@ -269,7 +269,7 @@ impl Level {
         let name = name.into();
         let trimmed = name.trim();
         if trimmed.is_empty() {
-            return Err(CoreError::invalid("layer group name cannot be empty".into()));
+            return Err(CoreError::invalid("layer group name cannot be empty"));
         }
         if self.layer_group_by_name(trimmed).is_some() {
             return Err(CoreError::invalid(format!(
@@ -317,7 +317,7 @@ impl Level {
         let name = name.into();
         let trimmed = name.trim();
         if trimmed.is_empty() {
-            return Err(CoreError::invalid("layer group name cannot be empty".into()));
+            return Err(CoreError::invalid("layer group name cannot be empty"));
         }
         if let Some(existing) = self.layer_group_by_name(trimmed) {
             if existing.id != id {
@@ -397,7 +397,7 @@ impl Level {
         let name = name.into();
         let trimmed = name.trim();
         if trimmed.is_empty() {
-            return Err(CoreError::invalid("layer state name cannot be empty".into()));
+            return Err(CoreError::invalid("layer state name cannot be empty"));
         }
         let state = LayerState::new(trimmed, &self.layers);
         match self.layer_states.iter().position(|s| s.name.eq_ignore_ascii_case(trimmed)) {
