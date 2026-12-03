@@ -176,7 +176,11 @@ impl LintelApp {
 
         // Restore the current layer state if one was saved (T-227e).
         if let Some(ref state_name) = app.current_layer_state {
-            if let Some(state) = app.saved_layer_states.iter().find(|s| s.name == *state_name) {
+            if let Some(state) = app
+                .saved_layer_states
+                .iter()
+                .find(|s| s.name == *state_name)
+            {
                 if let Some(level) = app.doc.project_mut().active_level_mut() {
                     state.restore_to_layers(&mut level.layers);
                 }
