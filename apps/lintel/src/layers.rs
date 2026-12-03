@@ -188,7 +188,6 @@ fn render_group_name_editor(
 
 /// Render a single layer row.
 fn render_layer_row(ui: &mut egui::Ui, app: &mut crate::LintelApp, layer: &CoreLayer, now: i64) {
-    let is_default = layer.id == LayerId::DEFAULT;
     let mut visible = layer.visible;
     let mut locked = layer.locked;
     let mut printable = layer.printable;
