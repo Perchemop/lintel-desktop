@@ -180,10 +180,9 @@ impl LintelApp {
                 .saved_layer_states
                 .iter()
                 .find(|s| s.name == *state_name)
+            && let Some(level) = app.doc.project_mut().active_level_mut()
         {
-            if let Some(level) = app.doc.project_mut().active_level_mut() {
-                state.restore_to_layers(&mut level.layers);
-            }
+            state.restore_to_layers(&mut level.layers);
         }
 
         app
