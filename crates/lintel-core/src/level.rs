@@ -1343,7 +1343,11 @@ mod tests {
         level.layer_mut(LayerId(2)).expect("layer").visible = false;
         level.save_layer_state("all visible").expect("replace");
         assert_eq!(level.layer_states.len(), 1);
+        // The replaced state records the wall layer as hidden, so after making
+        // it visible again a restore must hide it once more.
+        level.layer_mut(LayerId(2)).expect("layer").visible = true;
         assert!(level.restore_layer_state("All Visible").expect("restore") >= 1);
+        assert!(!level.layer(LayerId(2)).expect("layer").visible);
 
         // Deleting is case-insensitive; a second delete fails.
         assert!(level.delete_layer_state("ALL VISIBLE"));
