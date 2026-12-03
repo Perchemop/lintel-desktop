@@ -19,11 +19,7 @@ pub enum EditTarget {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn layers_panel(
-    ui: &mut egui::Ui,
-    app: &mut crate::LintelApp,
-    now: i64,
-) {
+pub fn layers_panel(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) {
     let Some(level) = app.doc.project().active_level() else {
         ui.label("No active level");
         return;
@@ -45,11 +41,8 @@ pub fn layers_panel(
         // Build rendering order: groups first (respecting layer_group_order),
         // then ungrouped layers.
         let group_order = &level.layer_group_order;
-        let groups_by_id: std::collections::HashMap<_, _> = level
-            .layer_groups
-            .iter()
-            .map(|g| (g.id, g))
-            .collect();
+        let groups_by_id: std::collections::HashMap<_, _> =
+            level.layer_groups.iter().map(|g| (g.id, g)).collect();
         let ungrouped: Vec<&lintel_core::Layer> = level.ungrouped_layers();
 
         // Render groups.
@@ -162,10 +155,7 @@ fn render_layer_row(
     let lineweight = layer.lineweight_mm;
 
     // Inline name editing.
-    let editing_name = matches!(
-        app.layer_edit_target,
-        Some(EditTarget::LayerName(layer.id))
-    );
+    let editing_name = matches!(app.layer_edit_target, Some(EditTarget::LayerName(layer.id)));
 
     ui.horizontal(|ui| {
         // Visibility (eye icon).
@@ -184,13 +174,8 @@ fn render_layer_row(
             );
             app.persist_settings();
         }
-        ui.label(if visible { "✓" } else { "✗" }).on_hover_text(
-            if visible {
-                "Visible"
-            } else {
-                "Hidden"
-            },
-        );
+        ui.label(if visible { "✓" } else { "✗" })
+            .on_hover_text(if visible { "Visible" } else { "Hidden" });
 
         // Lock.
         let lock_icon = if locked { "🔒" } else { "🔓" };
@@ -208,13 +193,8 @@ fn render_layer_row(
             );
             app.persist_settings();
         }
-        ui.label(if locked { "🔒" } else { "—" }).on_hover_text(
-            if locked {
-                "Locked"
-            } else {
-                "Unlocked"
-            },
-        );
+        ui.label(if locked { "🔒" } else { "—" })
+            .on_hover_text(if locked { "Locked" } else { "Unlocked" });
 
         // Name (editable or label).
         if editing_name {
@@ -237,18 +217,16 @@ fn render_layer_row(
             }
             resp.request_focus();
         } else {
-            let name_label = egui::RichText::new(&layer.name)
-                .color(if locked {
-                    SPEC.component.text.disabled
-                } else {
-                    SPEC.component.body_text
-                });
+            let name_label = egui::RichText::new(&layer.name).color(if locked {
+                SPEC.component.text.disabled
+            } else {
+                SPEC.component.body_text
+            });
             let name_btn = egui::Button::new(name_label)
                 .fill(egui::Color32::TRANSPARENT)
                 .min_size(egui::vec2(0.0, 24.0));
             if ui.add(name_btn).double_clicked() {
-                app.layer_edit_target =
-                    Some(EditTarget::LayerName(layer.id));
+                app.layer_edit_target = Some(EditTarget::LayerName(layer.id));
             } else if ui.add(name_btn).clicked() {
                 // Select the layer.
             }
@@ -288,7 +266,9 @@ fn render_layer_row(
                         gap: 2.0,
                     },
                 ] {
-                    if ui.selectable_label(layer.linetype == lt, lt.label()).clicked()
+                    if ui
+                        .selectable_label(layer.linetype == lt, lt.label())
+                        .clicked()
                     {
                         let _ = app.doc.apply(
                             Command::SetLayerProperty {
@@ -322,8 +302,11 @@ fn render_layer_row(
         }
 
         // Printable checkbox.
-        ui.checkbox(&mut printable, "")
-            .on_hover_text(if printable { "Printable" } else { "Non-printable" });
+        ui.checkbox(&mut printable, "").on_hover_text(if printable {
+            "Printable"
+        } else {
+            "Non-printable"
+        });
         if printable != layer.printable {
             let _ = app.doc.apply(
                 Command::SetLayerProperty {
@@ -359,29 +342,21 @@ fn render_layer_context_menu(
 
     if ui.button("Save layer state").clicked() {
         let default_name = format!("State for {}", layer.name);
-        let _ = app.doc.apply(
-            Command::SaveLayerState { name: default_name },
-            now,
-        );
+        let _ = app
+            .doc
+            .apply(Command::SaveLayerState { name: default_name }, now);
         app.persist_settings();
         ui.close_menu();
     }
     if ui.button("Restore layer state").clicked() {
         let level = app.doc.project().active_level().expect("level");
-        let states: Vec<String> = level
-            .layer_states
-            .iter()
-            .map(|s| s.name.clone())
-            .collect();
+        let states: Vec<String> = level.layer_states.iter().map(|s| s.name.clone()).collect();
         if states.is_empty() {
             ui.label("No saved states");
         } else {
             for name in states {
                 if ui.button(&name).clicked() {
-                    let _ = app.doc.apply(
-                        Command::RestoreLayerState { name },
-                        now,
-                    );
+                    let _ = app.doc.apply(Command::RestoreLayerState { name }, now);
                     app.persist_settings();
                     ui.close_menu();
                 }
@@ -435,10 +410,9 @@ fn render_layer_context_menu(
             }
         }
         if ui.button("Delete layer (Del)").clicked() {
-            let _ = app.doc.apply(
-                Command::DeleteLayer { layer_id: layer.id },
-                now,
-            );
+            let _ = app
+                .doc
+                .apply(Command::DeleteLayer { layer_id: layer.id }, now);
             app.persist_settings();
             ui.close_menu();
         }
@@ -461,12 +435,9 @@ fn render_footer(ui: &mut egui::Ui, app: &mut crate::LintelApp) {
     ui.horizontal(|ui| {
         if ui.button("Add Layer").clicked() {
             let next_name = next_layer_name(app);
-            let _ = app.doc.apply(
-                Command::CreateLayer {
-                    name: next_name,
-                },
-                now_epoch_s(),
-            );
+            let _ = app
+                .doc
+                .apply(Command::CreateLayer { name: next_name }, now_epoch_s());
             app.persist_settings();
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -547,11 +518,8 @@ fn render_group_context_menu(
 /// Compute the next unused layer name.
 fn next_layer_name(app: &crate::LintelApp) -> String {
     let level = app.doc.project().active_level().expect("level");
-    let existing: std::collections::HashSet<&str> = level
-        .layers
-        .iter()
-        .map(|l| l.name.as_str())
-        .collect();
+    let existing: std::collections::HashSet<&str> =
+        level.layers.iter().map(|l| l.name.as_str()).collect();
     for i in 1..=1000 {
         let name = format!("Layer {i}");
         if !existing.contains(name.as_str()) {
