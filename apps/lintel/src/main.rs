@@ -177,7 +177,7 @@ impl LintelApp {
         // Restore the current layer state if one was saved (T-227e).
         if let Some(ref state_name) = app.current_layer_state {
             if let Some(state) = app.saved_layer_states.iter().find(|s| s.name == *state_name) {
-                if let Some(level) = app.doc.project().active_level_mut() {
+                if let Some(level) = app.doc.project_mut().active_level_mut() {
                     state.restore_to_layers(&mut level.layers);
                 }
             }
@@ -653,16 +653,11 @@ impl eframe::App for LintelApp {
         crate::command_palette::show(ui.ctx(), self, now);
     }
 
-    fn on_exit(&mut self, _frame: &mut eframe::Frame) {
+    fn on_exit(&mut self) {
         // Auto-save the current level's layer configuration as the active
         // state so it can be restored on the next start (T-227e).
         if let Some(level) = self.doc.project().active_level() {
-            let snapshots: Vec<lintel_core::LayerSnapshot> = level
-                .layers
-                .iter()
-                .map(lintel_core::LayerSnapshot::from_layer)
-                .collect();
-            let state = lintel_core::LayerState::new("auto-saved", &snapshots);
+            let state = lintel_core::LayerState::new("auto-saved", &level.layers);
             // Replace any existing auto-saved state.
             if let Some(pos) = self
                 .saved_layer_states
