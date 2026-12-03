@@ -46,11 +46,11 @@ pub use document::Document;
 pub use error::CoreError;
 pub use geom::{Bounds, Point2};
 pub use ids::{
-    ConstructionId, DimensionId, EntityId, LabelId, LayerId, LevelId, OpeningId, WallId,
+    ConstructionId, DimensionId, EntityId, LabelId, LayerGroupId, LayerId, LevelId, OpeningId, WallId,
 };
 pub use join::{Hit, PlanGeometry};
 pub use label::PlanLabel;
-pub use layer::{EntitySelector, EntityStyle, Layer, LayerProperty, Linetype, Rgb};
+pub use layer::{EntitySelector, EntityStyle, Layer, LayerGroup, LayerGroupId, LayerProperty, LayerPropertyChange, LayerSnapshot, LayerState, Linetype, Rgb};
 pub use measurements::{LevelTotals, Measurements, ProjectTotals};
 pub use project::Project;
 pub use room::Room;
