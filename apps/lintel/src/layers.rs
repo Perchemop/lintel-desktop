@@ -532,6 +532,9 @@ fn handle_layer_shortcuts(
         }
     }
 }
+
+/// Render the ungrouped layers section header.
+fn render_ungrouped_header(ui: &mut egui::Ui) {
     ui.label(
         egui::RichText::new("Ungrouped")
             .small()
