@@ -1466,7 +1466,8 @@ mod tests {
         level
             .layer_group_mut(LayerGroupId(1))
             .expect("parent")
-            .layer_ids.push(LayerId(10)); // Door in Child group
+            .layer_ids
+            .push(LayerId(10)); // Door in Child group
 
         // Delete Parent with reassign → Child's layers go to ungrouped
         assert!(level.remove_layer_group(LayerGroupId(1), true));
