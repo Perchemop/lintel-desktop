@@ -1997,13 +1997,18 @@ mod tests {
     #[test]
     fn the_layer_group_create_form_refuses_blank_names_and_emits_the_command() {
         let app = LintelApp::build();
-        let mut form = LayerGroupForm::default();
-        form.name = "   ".to_string();
+        let blank = LayerGroupForm {
+            name: "   ".to_string(),
+            parent_group: None,
+        };
         assert!(
-            form_commands(&PendingForm::LayerGroupForm(form.clone()), &app).is_empty(),
+            form_commands(&PendingForm::LayerGroupForm(blank), &app).is_empty(),
             "a blank group name emits nothing"
         );
-        form.name = "Furniture".to_string();
+        let form = LayerGroupForm {
+            name: "Furniture".to_string(),
+            parent_group: None,
+        };
         let commands = form_commands(&PendingForm::LayerGroupForm(form), &app);
         assert_eq!(commands.len(), 1);
         assert_eq!(
@@ -2036,9 +2041,10 @@ mod tests {
             .expect("level")
             .layer_groups[0]
             .id;
-        let mut form = LayerGroupForm::default();
-        form.name = "Walls".to_string();
-        form.parent_group = Some(0);
+        let form = LayerGroupForm {
+            name: "Walls".to_string(),
+            parent_group: Some(0),
+        };
         let commands = form_commands(&PendingForm::LayerGroupForm(form), &app);
         assert_eq!(commands.len(), 1);
         assert_eq!(
