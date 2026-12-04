@@ -1401,9 +1401,9 @@ mod tests {
         let mut level = Level::new(LevelId(1), "Level 0", 0.0);
 
         // Create layers
-        level.layers.push(Layer::new(LayerId(2), "Wall Layer"));
-        level.layers.push(Layer::new(LayerId(3), "Door Layer"));
-        level.layers.push(Layer::new(LayerId(4), "Window Layer"));
+        level.layers.push(Layer::new(LayerId(5), "Wall Layer"));
+        level.layers.push(Layer::new(LayerId(6), "Door Layer"));
+        level.layers.push(Layer::new(LayerId(7), "Window Layer"));
 
         // Create groups
         level
@@ -1414,9 +1414,9 @@ mod tests {
             .expect("create Doors group");
 
         // Assign layers to groups
-        assert!(level.assign_layer_to_group(LayerId(4), Some(LayerGroupId(2))));
-        assert!(level.assign_layer_to_group(LayerId(3), Some(LayerGroupId(2))));
-        assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(1))));
+        assert!(level.assign_layer_to_group(LayerId(7), Some(LayerGroupId(2))));
+        assert!(level.assign_layer_to_group(LayerId(6), Some(LayerGroupId(2))));
+        assert!(level.assign_layer_to_group(LayerId(5), Some(LayerGroupId(1))));
 
         // Verify assignments
         let arch_layers: Vec<LayerId> = level
@@ -1424,11 +1424,11 @@ mod tests {
             .into_iter()
             .map(|l| l.id)
             .collect();
-        assert!(arch_layers.contains(&LayerId(2)));
+        assert!(arch_layers.contains(&LayerId(5)));
 
         // Set some layer properties
         level
-            .layer_mut(LayerId(3))
+            .layer_mut(LayerId(6))
             .expect("door layer")
             .visible = false;
         level.set_layer_group_collapsed(LayerGroupId(2), true);
@@ -1441,7 +1441,7 @@ mod tests {
             .restore_layer_state("Doors Hidden")
             .expect("restore state");
         assert!(changes >= 1);
-        assert!(level.layer(LayerId(3)).expect("door layer").visible);
+        assert!(level.layer(LayerId(6)).expect("door layer").visible);
         assert!(level.layer_state("doors hidden").is_some());
     }
 
@@ -1449,8 +1449,8 @@ mod tests {
     #[test]
     fn delete_group_reassigns_to_parent_or_ungrouped() {
         let mut level = Level::new(LevelId(1), "Level 0", 0.0);
-        level.layers.push(Layer::new(LayerId(2), "Wall"));
-        level.layers.push(Layer::new(LayerId(3), "Door"));
+        level.layers.push(Layer::new(LayerId(9), "Wall"));
+        level.layers.push(Layer::new(LayerId(10), "Door"));
 
         // Create nested groups: Parent -> Child
         level
@@ -1466,20 +1466,20 @@ mod tests {
         level
             .layer_group_mut(LayerGroupId(1))
             .expect("parent")
-            .layer_ids.push(LayerId(3)); // Door in Child group
+            .layer_ids.push(LayerId(10)); // Door in Child group
 
         // Delete Parent with reassign → Child's layers go to ungrouped
         assert!(level.remove_layer_group(LayerGroupId(1), true));
         assert_eq!(level.layer_groups.len(), 1); // Only Child remains
-        assert!(level.layer(LayerId(2)).is_some());
-        assert!(level.layer(LayerId(3)).is_some());
+        assert!(level.layer(LayerId(9)).is_some());
+        assert!(level.layer(LayerId(10)).is_some());
     }
 
     /// Test: nested groups (parent → child → layers)
     #[test]
     fn nested_layer_groups_work() {
         let mut level = Level::new(LevelId(1), "Level 0", 0.0);
-        level.layers.push(Layer::new(LayerId(2), "Beam"));
+        level.layers.push(Layer::new(LayerId(8), "Beam"));
 
         level
             .add_layer_group(LayerGroupId(1), "Structural")
@@ -1492,11 +1492,11 @@ mod tests {
             .expect("steel")
             .parent_id = Some(LayerGroupId(1));
 
-        assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(2))));
+        assert!(level.assign_layer_to_group(LayerId(8), Some(LayerGroupId(2))));
 
         let in_steel = level.layers_in_group(LayerGroupId(2));
         assert_eq!(in_steel.len(), 1);
-        assert_eq!(in_steel[0].id, LayerId(2));
+        assert_eq!(in_steel[0].id, LayerId(8));
     }
 
     /// Test: AppSettings layer state persistence across sessions
@@ -1545,8 +1545,6 @@ mod tests {
         assert!(!level.assign_layer_to_group(LayerId::DEFAULT, Some(LayerGroupId(1))));
 
         // Unknown group rejects assign
-        assert!(!level.assign_layer_to_group(LayerId(3), Some(LayerGroupId(99))));
-    }
-}
+        assert!(!level.assign_layer_to_group(LayerId(11), Some(LayerGroupId(99))));
     }
 }
