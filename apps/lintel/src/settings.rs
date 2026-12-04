@@ -21,6 +21,7 @@
 
 use crate::panels::PanelVisibility;
 use crate::theme::ThemeMode;
+use lintel_core::LayerState;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -41,6 +42,14 @@ pub struct AppSettings {
     /// Laid out as a Vec so the ordering is preserved across sessions.
     #[serde(default)]
     pub layer_states: Vec<(String, bool, bool)>,
+
+    /// User-named saved layer states (configurations of layer properties).
+    #[serde(default)]
+    pub saved_layer_states: Vec<LayerState>,
+
+    /// The currently active saved layer state, if any.
+    #[serde(default)]
+    pub current_layer_state: Option<String>,
 }
 
 impl AppSettings {
@@ -141,6 +150,8 @@ mod tests {
                 canvas: true,
             },
             layer_states: vec![],
+            saved_layer_states: vec![],
+            current_layer_state: None,
         };
 
         settings.save_to(&path).expect("save");
@@ -228,5 +239,32 @@ mod tests {
             .filter(|e| e.path().extension().is_some_and(|x| x == "tmp"))
             .collect();
         assert!(leftovers.is_empty(), "temp file was not renamed away");
+    }
+
+    #[test]
+    fn settings_round_trip_preserves_layer_states() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("lintel-settings.json");
+        let settings = AppSettings {
+            theme_mode: ThemeMode::Light,
+            panel_visibility: PanelVisibility::default(),
+            layer_states: vec![],
+            saved_layer_states: vec![LayerState::new("All Visible", &[])],
+            current_layer_state: Some("All Visible".to_string()),
+        };
+
+        settings.save_to(&path).expect("save");
+        let loaded = AppSettings::load_from(&path).expect("load");
+        assert_eq!(loaded, settings);
+        assert_eq!(
+            loaded.saved_layer_states.len(),
+            1,
+            "saved layer states should round-trip"
+        );
+        assert_eq!(
+            loaded.current_layer_state,
+            Some("All Visible".to_string()),
+            "current layer state should round-trip"
+        );
     }
 }

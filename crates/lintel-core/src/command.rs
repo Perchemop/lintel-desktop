@@ -12,7 +12,9 @@ use crate::construction::{ConstructionEntity, ConstructionKind};
 use crate::dimension::{Dimension, DimensionAnchor, DimensionKind, MAX_LABEL_PRECISION};
 use crate::error::CoreError;
 use crate::geom::{Bounds, Point2};
-use crate::ids::{ConstructionId, DimensionId, LabelId, LayerId, LevelId, OpeningId, WallId};
+use crate::ids::{
+    ConstructionId, DimensionId, LabelId, LayerGroupId, LayerId, LevelId, OpeningId, WallId,
+};
 use crate::label::{MAX_LABEL_HEIGHT_MM, MIN_LABEL_HEIGHT_MM, PlanLabel};
 use crate::layer::{
     EntitySelector, Layer, LayerProperty, Linetype, MAX_LAYER_NAME_CHARS, MAX_LINEWEIGHT_MM,
@@ -173,6 +175,35 @@ pub enum Command {
     AssignEntityToLayer {
         entity: EntitySelector,
         layer_id: LayerId,
+    },
+    CreateLayerGroup {
+        name: String,
+        parent: Option<LayerGroupId>,
+    },
+    DeleteLayerGroup {
+        group_id: LayerGroupId,
+        reassign_children: bool,
+    },
+    RenameLayerGroup {
+        group_id: LayerGroupId,
+        name: String,
+    },
+    AssignLayerToGroup {
+        layer_id: LayerId,
+        group_id: Option<LayerGroupId>,
+    },
+    SetLayerGroupCollapsed {
+        group_id: LayerGroupId,
+        collapsed: bool,
+    },
+    SaveLayerState {
+        name: String,
+    },
+    RestoreLayerState {
+        name: String,
+    },
+    DeleteLayerState {
+        name: String,
     },
     CreateConstruction {
         kind: ConstructionKind,
@@ -454,6 +485,22 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
         Command::AssignEntityToLayer { entity, layer_id } => {
             assign_entity_to_layer(project, entity, layer_id)
         }
+        Command::CreateLayerGroup { name, parent } => create_layer_group(project, name, parent),
+        Command::DeleteLayerGroup {
+            group_id,
+            reassign_children,
+        } => delete_layer_group(project, group_id, reassign_children),
+        Command::RenameLayerGroup { group_id, name } => rename_layer_group(project, group_id, name),
+        Command::AssignLayerToGroup { layer_id, group_id } => {
+            assign_layer_to_group(project, layer_id, group_id)
+        }
+        Command::SetLayerGroupCollapsed {
+            group_id,
+            collapsed,
+        } => set_layer_group_collapsed(project, group_id, collapsed),
+        Command::SaveLayerState { name } => save_layer_state(project, name),
+        Command::RestoreLayerState { name } => restore_layer_state(project, name),
+        Command::DeleteLayerState { name } => delete_layer_state(project, name),
         Command::GripBlockInstance {
             block_instance_id,
             grip_index,
@@ -1183,6 +1230,105 @@ fn missing_entity(entity: EntitySelector) -> CoreError {
         EntitySelector::Dimension(id) => CoreError::DimensionNotFound(id),
         EntitySelector::Label(id) => CoreError::LabelNotFound(id),
     }
+}
+
+fn create_layer_group(
+    project: &mut Project,
+    name: String,
+    parent: Option<LayerGroupId>,
+) -> Result<Applied, CoreError> {
+    let level = active_level(project)?;
+    if let Some(parent_id) = parent {
+        if level.layer_group(parent_id).is_none() {
+            return Err(CoreError::LayerGroupNotFound(parent_id));
+        }
+    }
+    let id = LayerGroupId(project.allocate_id());
+    active_level_mut(project)?.add_layer_group(id, name)?;
+    if let Some(parent_id) = parent {
+        if let Some(group) = active_level_mut(project)?.layer_group_mut(id) {
+            group.parent_id = Some(parent_id);
+        }
+    }
+    Ok(Applied::default())
+}
+
+fn delete_layer_group(
+    project: &mut Project,
+    group_id: LayerGroupId,
+    reassign_children: bool,
+) -> Result<Applied, CoreError> {
+    if active_level(project)?.layer_group(group_id).is_none() {
+        return Err(CoreError::LayerGroupNotFound(group_id));
+    }
+    active_level_mut(project)?.remove_layer_group(group_id, reassign_children);
+    Ok(Applied::default())
+}
+
+fn rename_layer_group(
+    project: &mut Project,
+    group_id: LayerGroupId,
+    name: String,
+) -> Result<Applied, CoreError> {
+    if active_level(project)?.layer_group(group_id).is_none() {
+        return Err(CoreError::LayerGroupNotFound(group_id));
+    }
+    active_level_mut(project)?.rename_layer_group(group_id, name)?;
+    Ok(Applied::default())
+}
+
+fn assign_layer_to_group(
+    project: &mut Project,
+    layer_id: LayerId,
+    group_id: Option<LayerGroupId>,
+) -> Result<Applied, CoreError> {
+    let level = active_level(project)?;
+    if level.layer(layer_id).is_none() {
+        return Err(CoreError::LayerNotFound(layer_id));
+    }
+    if let Some(group_id) = group_id {
+        if level.layer_group(group_id).is_none() {
+            return Err(CoreError::LayerGroupNotFound(group_id));
+        }
+    }
+    if layer_id == LayerId::DEFAULT {
+        return Err(CoreError::invalid("the default layer cannot be grouped"));
+    }
+    let level = active_level_mut(project)?;
+    if !level.assign_layer_to_group(layer_id, group_id) {
+        return Err(CoreError::invalid("that layer cannot join that group"));
+    }
+    Ok(Applied::default())
+}
+
+fn set_layer_group_collapsed(
+    project: &mut Project,
+    group_id: LayerGroupId,
+    collapsed: bool,
+) -> Result<Applied, CoreError> {
+    let changed = active_level_mut(project)?.set_layer_group_collapsed(group_id, collapsed);
+    if !changed {
+        return Err(CoreError::LayerGroupNotFound(group_id));
+    }
+    Ok(Applied::default())
+}
+
+fn save_layer_state(project: &mut Project, name: String) -> Result<Applied, CoreError> {
+    active_level_mut(project)?.save_layer_state(name)?;
+    Ok(Applied::default())
+}
+
+fn restore_layer_state(project: &mut Project, name: String) -> Result<Applied, CoreError> {
+    active_level_mut(project)?.restore_layer_state(&name)?;
+    Ok(Applied::default())
+}
+
+fn delete_layer_state(project: &mut Project, name: String) -> Result<Applied, CoreError> {
+    let deleted = active_level_mut(project)?.delete_layer_state(&name);
+    if !deleted {
+        return Err(CoreError::invalid(format!("no layer state named '{name}'")));
+    }
+    Ok(Applied::default())
 }
 
 fn create_construction(
@@ -2641,6 +2787,356 @@ mod tests {
             1,
             "only the default layer remains"
         );
+    }
+
+    fn group_id(project: &Project, name: &str) -> LayerGroupId {
+        project
+            .active_level()
+            .expect("level")
+            .layer_group_by_name(name)
+            .expect("group")
+            .id
+    }
+
+    #[test]
+    fn layer_group_commands_create_rename_and_delete() {
+        let mut project = empty_project();
+        apply_command(
+            &mut project,
+            Command::CreateLayerGroup {
+                name: "Architectural".into(),
+                parent: None,
+            },
+        )
+        .expect("create group");
+        let group = group_id(&project, "Architectural");
+
+        // Duplicate and blank names are refused.
+        let error = apply_command(
+            &mut project,
+            Command::CreateLayerGroup {
+                name: "architectural".into(),
+                parent: None,
+            },
+        )
+        .expect_err("duplicate group name");
+        assert!(error.to_string().contains("already exists"));
+        let error = apply_command(
+            &mut project,
+            Command::CreateLayerGroup {
+                name: "   ".into(),
+                parent: None,
+            },
+        )
+        .expect_err("blank group name");
+        assert!(error.to_string().contains("cannot be empty"));
+
+        apply_command(
+            &mut project,
+            Command::RenameLayerGroup {
+                group_id: group,
+                name: "Architecture".into(),
+            },
+        )
+        .expect("rename group");
+        let renamed = project
+            .active_level()
+            .expect("level")
+            .layer_group(group)
+            .expect("renamed group")
+            .name
+            .clone();
+        assert_eq!(renamed, "Architecture");
+
+        apply_command(
+            &mut project,
+            Command::DeleteLayerGroup {
+                group_id: group,
+                reassign_children: true,
+            },
+        )
+        .expect("delete group");
+        assert!(
+            project
+                .active_level()
+                .expect("level")
+                .layer_group(group)
+                .is_none()
+        );
+        let error = apply_command(
+            &mut project,
+            Command::DeleteLayerGroup {
+                group_id: group,
+                reassign_children: false,
+            },
+        )
+        .expect_err("group is gone");
+        assert!(error.to_string().contains("does not exist"));
+    }
+
+    #[test]
+    fn a_layer_joins_and_leaves_a_group_through_commands() {
+        let mut project = empty_project();
+        let layer = add_layer(&mut project, "Walls");
+        apply_command(
+            &mut project,
+            Command::CreateLayerGroup {
+                name: "Structure".into(),
+                parent: None,
+            },
+        )
+        .expect("create group");
+        let group = group_id(&project, "Structure");
+
+        apply_command(
+            &mut project,
+            Command::AssignLayerToGroup {
+                layer_id: layer,
+                group_id: Some(group),
+            },
+        )
+        .expect("assign layer");
+        assert_eq!(
+            project
+                .active_level()
+                .expect("level")
+                .layers_in_group(group)
+                .len(),
+            1
+        );
+
+        apply_command(
+            &mut project,
+            Command::AssignLayerToGroup {
+                layer_id: layer,
+                group_id: None,
+            },
+        )
+        .expect("remove from group");
+        assert!(
+            project
+                .active_level()
+                .expect("level")
+                .layers_in_group(group)
+                .is_empty()
+        );
+
+        // The default layer may not be grouped.
+        let error = apply_command(
+            &mut project,
+            Command::AssignLayerToGroup {
+                layer_id: LayerId::DEFAULT,
+                group_id: Some(group),
+            },
+        )
+        .expect_err("default layer");
+        assert!(error.to_string().contains("default layer"));
+
+        // Missing layers and groups are reported.
+        let error = apply_command(
+            &mut project,
+            Command::AssignLayerToGroup {
+                layer_id: LayerId(999),
+                group_id: Some(group),
+            },
+        )
+        .expect_err("missing layer");
+        assert!(error.to_string().contains("does not exist"));
+        let error = apply_command(
+            &mut project,
+            Command::AssignLayerToGroup {
+                layer_id: layer,
+                group_id: Some(LayerGroupId(999)),
+            },
+        )
+        .expect_err("missing group");
+        assert!(error.to_string().contains("does not exist"));
+    }
+
+    #[test]
+    fn nested_layer_groups_reassign_children_on_delete() {
+        let mut project = empty_project();
+        apply_command(
+            &mut project,
+            Command::CreateLayerGroup {
+                name: "Parent".into(),
+                parent: None,
+            },
+        )
+        .expect("parent group");
+        let parent = group_id(&project, "Parent");
+        apply_command(
+            &mut project,
+            Command::CreateLayerGroup {
+                name: "Child".into(),
+                parent: Some(parent),
+            },
+        )
+        .expect("child group");
+        let child = group_id(&project, "Child");
+        let child_parent = project
+            .active_level()
+            .expect("level")
+            .layer_group(child)
+            .expect("child")
+            .parent_id;
+        assert_eq!(child_parent, Some(parent));
+
+        // A missing parent is refused.
+        let error = apply_command(
+            &mut project,
+            Command::CreateLayerGroup {
+                name: "Orphan".into(),
+                parent: Some(LayerGroupId(999)),
+            },
+        )
+        .expect_err("missing parent");
+        assert!(error.to_string().contains("does not exist"));
+
+        apply_command(
+            &mut project,
+            Command::DeleteLayerGroup {
+                group_id: parent,
+                reassign_children: false,
+            },
+        )
+        .expect("delete parent");
+        let level = project.active_level().expect("level");
+        let survivor = level.layer_group(child).expect("child survives");
+        assert_eq!(survivor.parent_id, None);
+        assert_eq!(survivor.name, "Child");
+
+        // Collapsing works through a command too.
+        apply_command(
+            &mut project,
+            Command::SetLayerGroupCollapsed {
+                group_id: child,
+                collapsed: true,
+            },
+        )
+        .expect("collapse");
+        assert!(
+            project
+                .active_level()
+                .expect("level")
+                .layer_group(child)
+                .expect("child")
+                .is_collapsed
+        );
+        let error = apply_command(
+            &mut project,
+            Command::SetLayerGroupCollapsed {
+                group_id: LayerGroupId(999),
+                collapsed: true,
+            },
+        )
+        .expect_err("missing group");
+        assert!(error.to_string().contains("does not exist"));
+    }
+
+    #[test]
+    fn layer_state_commands_save_restore_and_delete() {
+        let mut project = empty_project();
+        let layer = add_layer(&mut project, "Walls");
+
+        apply_command(
+            &mut project,
+            Command::SaveLayerState {
+                name: "All Visible".into(),
+            },
+        )
+        .expect("save state");
+        assert_eq!(project.active_level().expect("level").layer_states.len(), 1);
+
+        apply_command(
+            &mut project,
+            Command::SetLayerProperty {
+                layer_id: layer,
+                property: LayerProperty::Visible(false),
+            },
+        )
+        .expect("hide layer");
+        apply_command(
+            &mut project,
+            Command::RestoreLayerState {
+                name: "all visible".into(),
+            },
+        )
+        .expect("restore state");
+        assert!(
+            project
+                .active_level()
+                .expect("level")
+                .layer(layer)
+                .expect("layer")
+                .visible
+        );
+
+        let error = apply_command(
+            &mut project,
+            Command::RestoreLayerState {
+                name: "missing".into(),
+            },
+        )
+        .expect_err("unknown state");
+        assert!(error.to_string().contains("no layer state named"));
+
+        apply_command(
+            &mut project,
+            Command::DeleteLayerState {
+                name: "ALL VISIBLE".into(),
+            },
+        )
+        .expect("delete state");
+        assert_eq!(project.active_level().expect("level").layer_states.len(), 0);
+        let error = apply_command(
+            &mut project,
+            Command::DeleteLayerState {
+                name: "ALL VISIBLE".into(),
+            },
+        )
+        .expect_err("already deleted");
+        assert!(error.to_string().contains("no layer state named"));
+    }
+
+    #[test]
+    fn the_layer_group_and_state_commands_round_trip_through_json() {
+        let commands = [
+            Command::CreateLayerGroup {
+                name: "Architectural".into(),
+                parent: Some(LayerGroupId(7)),
+            },
+            Command::DeleteLayerGroup {
+                group_id: LayerGroupId(7),
+                reassign_children: true,
+            },
+            Command::RenameLayerGroup {
+                group_id: LayerGroupId(7),
+                name: "Architecture".into(),
+            },
+            Command::AssignLayerToGroup {
+                layer_id: LayerId(2),
+                group_id: Some(LayerGroupId(7)),
+            },
+            Command::SetLayerGroupCollapsed {
+                group_id: LayerGroupId(7),
+                collapsed: true,
+            },
+            Command::SaveLayerState {
+                name: "All Visible".into(),
+            },
+            Command::RestoreLayerState {
+                name: "All Visible".into(),
+            },
+            Command::DeleteLayerState {
+                name: "All Visible".into(),
+            },
+        ];
+        for command in commands {
+            let json = serde_json::to_string(&command).expect("serialize");
+            let back: Command = serde_json::from_str(&json).expect("deserialize");
+            assert_eq!(back, command);
+        }
     }
 
     #[test]

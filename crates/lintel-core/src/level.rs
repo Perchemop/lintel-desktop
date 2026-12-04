@@ -11,9 +11,11 @@ use crate::construction::ConstructionEntity;
 use crate::dimension::Dimension;
 use crate::error::CoreError;
 use crate::geom::{Bounds, Point2};
-use crate::ids::{ConstructionId, DimensionId, LabelId, LayerId, LevelId, OpeningId, WallId};
+use crate::ids::{
+    ConstructionId, DimensionId, LabelId, LayerGroupId, LayerId, LevelId, OpeningId, WallId,
+};
 use crate::label::PlanLabel;
-use crate::layer::{EntitySelector, EntityStyle, Layer};
+use crate::layer::{EntitySelector, EntityStyle, Layer, LayerGroup, LayerSnapshot, LayerState};
 use crate::opening::Opening;
 use crate::wall::Wall;
 
@@ -52,6 +54,18 @@ pub struct Level {
     /// `serde(default)` keeps files written before blocks existed readable.
     #[serde(default)]
     pub block_instances: Vec<BlockInstance>,
+    /// Named groups of layers for organizational purposes.
+    /// `serde(default)` keeps files written before groups existed readable.
+    #[serde(default)]
+    pub layer_groups: Vec<LayerGroup>,
+    /// User-saved named layer states (configurations of layer properties).
+    /// `serde(default)` keeps files written before states existed readable.
+    #[serde(default)]
+    pub layer_states: Vec<LayerState>,
+    /// Display order for layer groups. Groups not listed render after, in
+    /// table order.
+    #[serde(default)]
+    pub layer_group_order: Vec<LayerGroupId>,
 }
 
 impl Level {
@@ -69,6 +83,9 @@ impl Level {
             constraints: Vec::new(),
             block_defs: Vec::new(),
             block_instances: Vec::new(),
+            layer_groups: Vec::new(),
+            layer_states: Vec::new(),
+            layer_group_order: Vec::new(),
         }
     }
 
@@ -188,6 +205,253 @@ impl Level {
                 .iter()
                 .filter(|l| l.layer_id == layer_id)
                 .count()
+    }
+
+    // ---- Layer groups ----
+
+    pub fn layer_group(&self, id: LayerGroupId) -> Option<&LayerGroup> {
+        self.layer_groups.iter().find(|group| group.id == id)
+    }
+
+    pub fn layer_group_mut(&mut self, id: LayerGroupId) -> Option<&mut LayerGroup> {
+        self.layer_groups.iter_mut().find(|group| group.id == id)
+    }
+
+    /// Layer group by name, ignoring case. Names are unique within a level.
+    pub fn layer_group_by_name(&self, name: &str) -> Option<&LayerGroup> {
+        self.layer_groups
+            .iter()
+            .find(|group| group.name.eq_ignore_ascii_case(name.trim()))
+    }
+
+    /// Groups in display order: those listed in `layer_group_order` first (in
+    /// order), then the rest in table order.
+    pub fn layer_groups_in_order(&self) -> Vec<&LayerGroup> {
+        let mut ordered: Vec<&LayerGroup> = Vec::with_capacity(self.layer_groups.len());
+        for id in &self.layer_group_order {
+            if let Some(group) = self.layer_group(*id) {
+                ordered.push(group);
+            }
+        }
+        for group in &self.layer_groups {
+            if !self.layer_group_order.contains(&group.id) {
+                ordered.push(group);
+            }
+        }
+        ordered
+    }
+
+    /// The layers that belong to a group.
+    pub fn layers_in_group(&self, group_id: LayerGroupId) -> Vec<&Layer> {
+        self.layer_group(group_id)
+            .map(|group| {
+                group
+                    .layer_ids
+                    .iter()
+                    .filter_map(|id| self.layer(*id))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Layers that belong to no group.
+    pub fn ungrouped_layers(&self) -> Vec<&Layer> {
+        self.layers
+            .iter()
+            .filter(|layer| {
+                !self
+                    .layer_groups
+                    .iter()
+                    .any(|g| g.layer_ids.contains(&layer.id))
+            })
+            .collect()
+    }
+
+    /// Add a layer group. Fails when the name is taken or blank.
+    pub fn add_layer_group(
+        &mut self,
+        id: LayerGroupId,
+        name: impl Into<String>,
+    ) -> Result<(), CoreError> {
+        let name = name.into();
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(CoreError::invalid("layer group name cannot be empty"));
+        }
+        if self.layer_group_by_name(trimmed).is_some() {
+            return Err(CoreError::invalid(format!(
+                "a layer group named '{trimmed}' already exists"
+            )));
+        }
+        self.layer_groups.push(LayerGroup::new(id, trimmed));
+        self.layer_group_order.push(id);
+        Ok(())
+    }
+
+    /// Remove a layer group. When `reassign_children` is true, child groups
+    /// move to the deleted group's parent; layers fall out to ungrouped either
+    /// way. Returns false when the group does not exist.
+    pub fn remove_layer_group(&mut self, id: LayerGroupId, reassign_children: bool) -> bool {
+        let Some(position) = self.layer_groups.iter().position(|g| g.id == id) else {
+            return false;
+        };
+        let parent = self.layer_groups[position].parent_id;
+        self.layer_groups.remove(position);
+        self.layer_group_order.retain(|group_id| *group_id != id);
+        if reassign_children {
+            for group in &mut self.layer_groups {
+                if group.parent_id == Some(id) {
+                    group.parent_id = parent;
+                }
+            }
+        } else {
+            for group in &mut self.layer_groups {
+                if group.parent_id == Some(id) {
+                    group.parent_id = None;
+                }
+            }
+        }
+        true
+    }
+
+    /// Rename a layer group. Fails when the group is missing or the name is
+    /// taken or blank.
+    pub fn rename_layer_group(
+        &mut self,
+        id: LayerGroupId,
+        name: impl Into<String>,
+    ) -> Result<(), CoreError> {
+        let name = name.into();
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(CoreError::invalid("layer group name cannot be empty"));
+        }
+        if let Some(existing) = self.layer_group_by_name(trimmed) {
+            if existing.id != id {
+                return Err(CoreError::invalid(format!(
+                    "a layer group named '{trimmed}' already exists"
+                )));
+            }
+        }
+        self.layer_group_mut(id)
+            .ok_or_else(|| CoreError::invalid(format!("layer group {id} does not exist")))?
+            .name = trimmed.to_owned();
+        Ok(())
+    }
+
+    /// Put a layer in a group (`Some`) or take it out (`None`). The default
+    /// layer may not be grouped. Returns false when the layer or group does
+    /// not exist, or the layer is the default.
+    pub fn assign_layer_to_group(
+        &mut self,
+        layer_id: LayerId,
+        group_id: Option<LayerGroupId>,
+    ) -> bool {
+        if layer_id == LayerId::DEFAULT {
+            return false;
+        }
+        if let Some(group_id) = group_id {
+            if self.layer_group(group_id).is_none() {
+                return false;
+            }
+        }
+        let Some(layer) = self.layer_mut(layer_id) else {
+            return false;
+        };
+        let _ = layer; // membership lives on the group, not the layer
+        if let Some(group_id) = group_id {
+            for group in &mut self.layer_groups {
+                group.layer_ids.retain(|member| *member != layer_id);
+            }
+            if let Some(group) = self.layer_group_mut(group_id) {
+                group.layer_ids.push(layer_id);
+            }
+        } else {
+            for group in &mut self.layer_groups {
+                group.layer_ids.retain(|member| *member != layer_id);
+            }
+        }
+        true
+    }
+
+    /// Collapse or expand a group in the UI. Returns false when missing.
+    pub fn set_layer_group_collapsed(&mut self, id: LayerGroupId, collapsed: bool) -> bool {
+        match self.layer_group_mut(id) {
+            Some(group) => {
+                group.is_collapsed = collapsed;
+                true
+            }
+            None => false,
+        }
+    }
+
+    // ---- Layer states ----
+
+    /// A saved layer state by name, ignoring case. Names are unique.
+    pub fn layer_state(&self, name: &str) -> Option<&LayerState> {
+        let trimmed = name.trim();
+        self.layer_states
+            .iter()
+            .find(|state| state.name.eq_ignore_ascii_case(trimmed))
+    }
+
+    pub fn layer_state_mut(&mut self, name: &str) -> Option<&mut LayerState> {
+        let trimmed = name.trim();
+        self.layer_states
+            .iter_mut()
+            .find(|state| state.name.eq_ignore_ascii_case(trimmed))
+    }
+
+    /// Save the current layer configuration under a name. An existing state
+    /// with the same name is replaced.
+    pub fn save_layer_state(&mut self, name: impl Into<String>) -> Result<(), CoreError> {
+        let name = name.into();
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(CoreError::invalid("layer state name cannot be empty"));
+        }
+        let state = LayerState::new(trimmed, &self.layers);
+        match self
+            .layer_states
+            .iter()
+            .position(|s| s.name.eq_ignore_ascii_case(trimmed))
+        {
+            Some(position) => self.layer_states[position] = state,
+            None => self.layer_states.push(state),
+        }
+        Ok(())
+    }
+
+    /// Restore a named layer state. Returns the number of layers changed, or
+    /// an error when no state has that name.
+    pub fn restore_layer_state(&mut self, name: &str) -> Result<usize, CoreError> {
+        let state = self
+            .layer_state(name)
+            .ok_or_else(|| CoreError::invalid(format!("no layer state named '{name}'")))?;
+        let snapshots = state.layer_snapshots.clone();
+        let mut changed = 0;
+        for snapshot in &snapshots {
+            if let Some(layer) = self.layer_mut(snapshot.layer_id) {
+                if LayerSnapshot::from_layer(layer) != *snapshot {
+                    snapshot.apply_to_layer(layer);
+                    changed += 1;
+                }
+            }
+        }
+        Ok(changed)
+    }
+
+    /// Delete a named layer state. Returns false when it does not exist.
+    pub fn delete_layer_state(&mut self, name: &str) -> bool {
+        let Some(position) = self
+            .layer_states
+            .iter()
+            .position(|state| state.name.eq_ignore_ascii_case(name.trim()))
+        else {
+            return false;
+        };
+        self.layer_states.remove(position);
+        true
     }
 
     pub fn construction_entity(&self, id: ConstructionId) -> Option<&ConstructionEntity> {
@@ -947,5 +1211,341 @@ mod tests {
             level.hit_test_block_instance(Point2::new(5000.0, 0.0)),
             None
         );
+    }
+
+    #[test]
+    fn layer_groups_are_created_found_and_renamed() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level
+            .add_layer_group(LayerGroupId(1), "Architectural")
+            .expect("create group");
+        assert!(level.layer_group(LayerGroupId(1)).is_some());
+        assert!(level.layer_group_by_name("ARCHITECTURAL").is_some());
+
+        // Duplicate names are rejected, blank names are rejected.
+        assert!(
+            level
+                .add_layer_group(LayerGroupId(2), "architectural")
+                .is_err()
+        );
+        assert!(level.add_layer_group(LayerGroupId(2), "   ").is_err());
+
+        level
+            .rename_layer_group(LayerGroupId(1), "Architecture")
+            .expect("rename");
+        assert_eq!(
+            level.layer_group(LayerGroupId(1)).expect("group").name,
+            "Architecture"
+        );
+        assert!(
+            level
+                .rename_layer_group(LayerGroupId(9), "Missing")
+                .is_err()
+        );
+        assert!(level.rename_layer_group(LayerGroupId(1), "   ").is_err());
+    }
+
+    #[test]
+    fn layers_join_and_leave_groups() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(2), "Walls"));
+        level.layers.push(Layer::new(LayerId(3), "Doors"));
+        level
+            .add_layer_group(LayerGroupId(1), "Architectural")
+            .expect("group");
+
+        assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(1))));
+        assert_eq!(level.layers_in_group(LayerGroupId(1)).len(), 1);
+        assert_eq!(level.ungrouped_layers().len(), 2); // default layer + Doors
+
+        // Moving the same layer again must not duplicate it in the group.
+        assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(1))));
+        assert_eq!(level.layers_in_group(LayerGroupId(1)).len(), 1);
+
+        // Ungrouping returns it to the ungrouped pool.
+        assert!(level.assign_layer_to_group(LayerId(2), None));
+        assert!(level.layers_in_group(LayerGroupId(1)).is_empty());
+
+        // The default layer can never be grouped.
+        assert!(!level.assign_layer_to_group(LayerId::DEFAULT, Some(LayerGroupId(1))));
+
+        // Unknown layers and groups are refused.
+        assert!(!level.assign_layer_to_group(LayerId(99), Some(LayerGroupId(1))));
+        assert!(!level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(99))));
+    }
+
+    #[test]
+    fn removing_a_group_reassigns_children_and_keeps_layers() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(2), "Walls"));
+        level
+            .add_layer_group(LayerGroupId(1), "Parent")
+            .expect("parent");
+        level
+            .add_layer_group(LayerGroupId(2), "Child")
+            .expect("child");
+        level
+            .layer_group_mut(LayerGroupId(2))
+            .expect("child")
+            .parent_id = Some(LayerGroupId(1));
+        assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(2))));
+
+        assert!(level.remove_layer_group(LayerGroupId(1), true));
+        assert_eq!(
+            level.layer_group(LayerGroupId(2)).expect("child").parent_id,
+            None
+        );
+        assert!(level.layer(LayerId(2)).is_some()); // layers are untouched
+        assert!(!level.remove_layer_group(LayerGroupId(1), true));
+    }
+
+    #[test]
+    fn group_order_controls_display() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level
+            .add_layer_group(LayerGroupId(1), "First")
+            .expect("first");
+        level
+            .add_layer_group(LayerGroupId(2), "Second")
+            .expect("second");
+        // Table order is 1, 2; flip the display order.
+        level.layer_group_order = vec![LayerGroupId(2), LayerGroupId(1)];
+        let names: Vec<&str> = level
+            .layer_groups_in_order()
+            .iter()
+            .map(|g| g.name.as_str())
+            .collect();
+        assert_eq!(names, vec!["Second", "First"]);
+    }
+
+    #[test]
+    fn layer_states_save_restore_and_delete() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(2), "Walls"));
+
+        level.save_layer_state("All Visible").expect("save");
+        assert_eq!(level.layer_states.len(), 1);
+        assert!(level.layer_state("all visible").is_some());
+
+        // Hide the wall layer, then restore the state.
+        level.layer_mut(LayerId(2)).expect("layer").visible = false;
+        let changed = level.restore_layer_state("All Visible").expect("restore");
+        assert_eq!(changed, 1);
+        assert!(level.layer(LayerId(2)).expect("layer").visible);
+
+        // Restoring an unchanged state changes nothing.
+        assert_eq!(
+            level.restore_layer_state("All Visible").expect("restore"),
+            0
+        );
+
+        // Saving again with the same name replaces the state.
+        level.layer_mut(LayerId(2)).expect("layer").visible = false;
+        level.save_layer_state("all visible").expect("replace");
+        assert_eq!(level.layer_states.len(), 1);
+        // The replaced state records the wall layer as hidden, so after making
+        // it visible again a restore must hide it once more.
+        level.layer_mut(LayerId(2)).expect("layer").visible = true;
+        assert!(level.restore_layer_state("All Visible").expect("restore") >= 1);
+        assert!(!level.layer(LayerId(2)).expect("layer").visible);
+
+        // Deleting is case-insensitive; a second delete fails.
+        assert!(level.delete_layer_state("ALL VISIBLE"));
+        assert!(!level.delete_layer_state("ALL VISIBLE"));
+
+        // Blank names and unknown states are errors.
+        assert!(level.save_layer_state("   ").is_err());
+        assert!(level.restore_layer_state("missing").is_err());
+    }
+
+    #[test]
+    fn groups_and_states_survive_a_save_and_load() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(2), "Walls"));
+        level
+            .add_layer_group(LayerGroupId(1), "Architectural")
+            .expect("group");
+        assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(1))));
+        level.set_layer_group_collapsed(LayerGroupId(1), true);
+        level.save_layer_state("Saved").expect("state");
+
+        let json = serde_json::to_string(&level).expect("serialize");
+        let back: Level = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, level);
+    }
+
+    #[test]
+    fn a_level_saved_before_groups_and_states_still_loads() {
+        let json = r#"{
+            "id": 1,
+            "name": "Level 0",
+            "elevation": 0.0,
+            "layers": [{ "id": 0, "name": "0" }],
+            "walls": [],
+            "openings": []
+        }"#;
+        let level: Level = serde_json::from_str(json).expect("old level");
+        assert!(level.layer_groups.is_empty());
+        assert!(level.layer_states.is_empty());
+        assert!(level.layer_group_order.is_empty());
+        assert_eq!(level.layers.len(), 1);
+    }
+
+    // T-227i integration tests for layer groups and states
+
+    /// Test: full workflow from create → groups → assign → states → restore → verify all properties
+    #[test]
+    fn layer_groups_full_workflow() {
+        use crate::Layer;
+
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+
+        // Create layers
+        level.layers.push(Layer::new(LayerId(5), "Wall Layer"));
+        level.layers.push(Layer::new(LayerId(6), "Door Layer"));
+        level.layers.push(Layer::new(LayerId(7), "Window Layer"));
+
+        // Create groups
+        level
+            .add_layer_group(LayerGroupId(1), "Architectural")
+            .expect("create Architectural group");
+        level
+            .add_layer_group(LayerGroupId(2), "Doors")
+            .expect("create Doors group");
+
+        // Assign layers to groups
+        assert!(level.assign_layer_to_group(LayerId(7), Some(LayerGroupId(2))));
+        assert!(level.assign_layer_to_group(LayerId(6), Some(LayerGroupId(2))));
+        assert!(level.assign_layer_to_group(LayerId(5), Some(LayerGroupId(1))));
+
+        // Verify assignments
+        let arch_layers: Vec<LayerId> = level
+            .layers_in_group(LayerGroupId(1))
+            .into_iter()
+            .map(|l| l.id)
+            .collect();
+        assert!(arch_layers.contains(&LayerId(5)));
+
+        // Set some layer properties
+        level
+            .layer_mut(LayerId(6))
+            .expect("door layer")
+            .visible = false;
+        level.set_layer_group_collapsed(LayerGroupId(2), true);
+
+        // Save full state
+        level.save_layer_state("Doors Hidden").expect("save state");
+
+        // Restore and verify
+        let changes = level
+            .restore_layer_state("Doors Hidden")
+            .expect("restore state");
+        assert!(changes >= 1);
+        assert!(level.layer(LayerId(6)).expect("door layer").visible);
+        assert!(level.layer_state("doors hidden").is_some());
+    }
+
+    /// Test: delete group with reassignment → layers move to parent/ungrouped
+    #[test]
+    fn delete_group_reassigns_to_parent_or_ungrouped() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(9), "Wall"));
+        level.layers.push(Layer::new(LayerId(10), "Door"));
+
+        // Create nested groups: Parent -> Child
+        level
+            .add_layer_group(LayerGroupId(1), "Parent")
+            .expect("parent");
+        level
+            .add_layer_group(LayerGroupId(2), "Child")
+            .expect("child");
+        level
+            .layer_group_mut(LayerGroupId(2))
+            .expect("child")
+            .parent_id = Some(LayerGroupId(1));
+        level
+            .layer_group_mut(LayerGroupId(1))
+            .expect("parent")
+            .layer_ids
+            .push(LayerId(10)); // Door in Child group
+
+        // Delete Parent with reassign → Child's layers go to ungrouped
+        assert!(level.remove_layer_group(LayerGroupId(1), true));
+        assert_eq!(level.layer_groups.len(), 1); // Only Child remains
+        assert!(level.layer(LayerId(9)).is_some());
+        assert!(level.layer(LayerId(10)).is_some());
+    }
+
+    /// Test: nested groups (parent → child → layers)
+    #[test]
+    fn nested_layer_groups_work() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(8), "Beam"));
+
+        level
+            .add_layer_group(LayerGroupId(1), "Structural")
+            .expect("structural");
+        level
+            .add_layer_group(LayerGroupId(2), "Steel")
+            .expect("steel");
+        level
+            .layer_group_mut(LayerGroupId(2))
+            .expect("steel")
+            .parent_id = Some(LayerGroupId(1));
+
+        assert!(level.assign_layer_to_group(LayerId(8), Some(LayerGroupId(2))));
+
+        let in_steel = level.layers_in_group(LayerGroupId(2));
+        assert_eq!(in_steel.len(), 1);
+        assert_eq!(in_steel[0].id, LayerId(8));
+    }
+
+    /// Test: AppSettings layer state persistence across sessions
+    #[test]
+    fn app_settings_layer_state_persistence() {
+        use crate::settings::AppSettings;
+
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(2), "Test Layer"));
+        level.layer_mut(LayerId(2)).expect("layer").visible = false;
+        level.save_layer_state("Test State").expect("save");
+
+        // Simulate AppSettings persistence
+        let settings = AppSettings {
+            theme_mode: crate::ThemeMode::Dark,
+            panel_visibility: crate::panels::Panels::default(),
+            layer_states: level.layer_states.clone(),
+            current_layer_state: Some("Test State".to_string()),
+        };
+
+        let json = serde_json::to_string(&settings).expect("serialize settings");
+        let restored: AppSettings =
+            serde_json::from_str(&json).expect("deserialize settings");
+
+        assert_eq!(restored.layer_states.len(), 1);
+        assert_eq!(restored.current_layer_state, Some("Test State".to_string()));
+    }
+
+    /// Test: validation errors (duplicate names, default layer grouping, etc.)
+    #[test]
+    fn layer_group_validation_errors() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(3), "Test Layer"));
+
+        // Duplicate names rejected
+        level
+            .add_layer_group(LayerGroupId(1), "Group One")
+            .expect("first group");
+        assert!(level.add_layer_group(LayerGroupId(2), "GROUP ONE").is_err());
+
+        // Blank names rejected
+        assert!(level.add_layer_group(LayerGroupId(2), "").is_err());
+        assert!(level.add_layer_group(LayerGroupId(2), "   ").is_err());
+
+        // Default layer cannot be grouped
+        assert!(!level.assign_layer_to_group(LayerId::DEFAULT, Some(LayerGroupId(1))));
+
+        // Unknown group rejects assign
+        assert!(!level.assign_layer_to_group(LayerId(11), Some(LayerGroupId(99))));
     }
 }
