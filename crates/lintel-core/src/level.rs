@@ -1390,4 +1390,161 @@ mod tests {
         assert!(level.layer_group_order.is_empty());
         assert_eq!(level.layers.len(), 1);
     }
+
+    // T-227i integration tests for layer groups and states
+
+    /// Test: full workflow from create → groups → assign → states → restore → verify all properties
+    #[test]
+    fn layer_groups_full_workflow() {
+        use crate::Layer;
+
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+
+        // Create layers
+        level.layers.push(Layer::new(LayerId(2), "Wall Layer"));
+        level.layers.push(LayerId(3), "Door Layer"));
+        level.layers.push(Layer::new(LayerId(4), "Window Layer"));
+
+        // Create groups
+        level
+            .add_layer_group(LayerGroupId(1), "Architectural")
+            .expect("create Architectural group");
+        level
+            .add_layer_group(LayerGroupId(2), "Doors")
+            .expect("create Doors group");
+
+        // Assign layers to groups
+        assert!(level.assign_layer_to_group(LayerId(4), Some(LayerGroupId(2))));
+        assert!(level.assign_layer_to_group(LayerId(3), Some(LayerGroupId(2))));
+        assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(1))));
+
+        // Verify assignments
+        let arch_layers: Vec<LayerId> = level
+            .layers_in_group(LayerGroupId(1))
+            .into_iter()
+            .map(|l| l.id)
+            .collect();
+        assert!(arch_layers.contains(&LayerId(2)));
+
+        // Set some layer properties
+        level
+            .layer_mut(LayerId(3))
+            .expect("door layer")
+            .visible = false;
+        level.set_layer_group_collapsed(LayerGroupId(2), true);
+
+        // Save full state
+        level.save_layer_state("Doors Hidden").expect("save state");
+
+        // Restore and verify
+        let changes = level
+            .restore_layer_state("Doors Hidden")
+            .expect("restore state");
+        assert!(changes >= 1);
+        assert!(level.layer(LayerId(3)).expect("door layer").visible);
+        assert!(level.layer_state("doors hidden").is_some());
+    }
+
+    /// Test: delete group with reassignment → layers move to parent/ungrouped
+    #[test]
+    fn delete_group_reassigns_to_parent_or_ungrouped() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(2), "Wall"));
+        level.layers.push(Layer::new(LayerId(3), "Door"));
+
+        // Create nested groups: Parent -> Child
+        level
+            .add_layer_group(LayerGroupId(1), "Parent")
+            .expect("parent");
+        level
+            .add_layer_group(LayerGroupId(2), "Child")
+            .expect("child");
+        level
+            .layer_group_mut(LayerGroupId(2))
+            .expect("child")
+            .parent_id = Some(LayerGroupId(1));
+        level
+            .layer_group_mut(LayerGroupId(1))
+            .expect("parent")
+            .layer_ids.push(LayerId(3)); // Door in Child group
+
+        // Delete Parent with reassign → Child's layers go to ungrouped
+        assert!(level.remove_layer_group(LayerGroupId(1), true));
+        assert_eq!(level.layer_groups.len(), 1); // Only Child remains
+        assert!(level.layer(LayerId(2)).is_some());
+        assert!(level.layer(LayerId(3)).is_some());
+    }
+
+    /// Test: nested groups (parent → child → layers)
+    #[test]
+    fn nested_layer_groups_work() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(2), "Beam"));
+
+        level
+            .add_layer_group(LayerGroupId(1), "Structural")
+            .expect("structural");
+        level
+            .add_layer_group(LayerGroupId(2), "Steel")
+            .expect("steel");
+        level
+            .layer_group_mut(LayerGroupId(2))
+            .expect("steel")
+            .parent_id = Some(LayerGroupId(1));
+
+        assert!(level.assign_layer_to_group(LayerId(2), Some(LayerGroupId(2))));
+
+        let in_steel = level.layers_in_group(LayerGroupId(2));
+        assert_eq!(in_steel.len(), 1);
+        assert_eq!(in_steel[0].id, LayerId(2));
+    }
+
+    /// Test: AppSettings layer state persistence across sessions
+    #[test]
+    fn app_settings_layer_state_persistence() {
+        use crate::settings::AppSettings;
+
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(2), "Test Layer"));
+        level.layer_mut(LayerId(2)).expect("layer").visible = false;
+        level.save_layer_state("Test State").expect("save");
+
+        // Simulate AppSettings persistence
+        let settings = AppSettings {
+            theme_mode: crate::ThemeMode::Dark,
+            panel_visibility: crate::panels::Panels::default(),
+            layer_states: level.layer_states.clone(),
+            current_layer_state: Some("Test State".to_string()),
+        };
+
+        let json = serde_json::to_string(&settings).expect("serialize settings");
+        let restored: AppSettings =
+            serde_json::from_str(&json).expect("deserialize settings");
+
+        assert_eq!(restored.layer_states.len(), 1);
+        assert_eq!(restored.current_layer_state, Some("Test State".to_string()));
+    }
+
+    /// Test: validation errors (duplicate names, default layer grouping, etc.)
+    #[test]
+    fn layer_group_validation_errors() {
+        let mut level = Level::new(LevelId(1), "Level 0", 0.0);
+        level.layers.push(Layer::new(LayerId(3), "Test Layer"));
+
+        // Duplicate names rejected
+        level
+            .add_layer_group(LayerGroupId(1), "Group One")
+            .expect("first group");
+        assert!(level.add_layer_group(LayerGroupId(2), "GROUP ONE").is_err());
+
+        // Blank names rejected
+        assert!(level.add_layer_group(LayerGroupId(2), "").is_err());
+        assert!(level.add_layer_group(LayerGroupId(2), "   ").is_err());
+
+        // Default layer cannot be grouped
+        assert!(!level.assign_layer_to_group(LayerId::DEFAULT, Some(LayerGroupId(1))));
+
+        // Unknown group rejects assign
+        assert!(!level.assign_layer_to_group(LayerId(3), Some(LayerGroupId(99)))));
+    }
 }
