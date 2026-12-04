@@ -20,6 +20,14 @@ pub enum EditTarget {
     GroupName(LayerGroupId),
 }
 
+/// Which row of the layer table is selected (T-227h). One row at a time;
+/// the panel's keyboard shortcuts act on it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayerRow {
+    Layer(LayerId),
+    Group(LayerGroupId),
+}
+
 pub fn layers_panel(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) {
     // Clone level data out of `app` before entering the egui closure, so the
     // closure can mutate `app` (via `app.doc.apply()`) without borrow conflicts.
@@ -44,6 +52,11 @@ pub fn layers_panel(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) {
     // Build a layer lookup from the cloned data.
     let layer_map: std::collections::HashMap<lintel_core::LayerId, &CoreLayer> =
         layers.iter().map(|l| (l.id, l)).collect();
+
+    // Panel-scoped keyboard shortcuts (T-227h): Space toggles visibility,
+    // K toggles lock, F2 renames, Del deletes (through the palette's
+    // pick-and-confirm form), Shift+G groups the selected layer.
+    handle_layer_shortcuts(ui, app, now, &layers);
 
     ui.vertical(|ui| {
         ui.heading("Layers");
@@ -139,8 +152,10 @@ fn render_group_row(
     now: i64,
 ) {
     let group_name = group.name.clone();
+    let selected = app.layer_selection == Some(LayerRow::Group(group.id));
+    let header_text = egui::RichText::new(&group_name).strong().underline(selected);
 
-    egui::CollapsingHeader::new(&group_name)
+    let response = egui::CollapsingHeader::new(header_text)
         .default_open(!group.is_collapsed)
         .show(ui, |ui| {
             ui.indent("layers_group", |ui| {
@@ -151,6 +166,10 @@ fn render_group_row(
                 }
             });
         });
+    // Clicking a group header selects it as well as toggling it.
+    if response.header_response.clicked() {
+        app.layer_selection = Some(LayerRow::Group(group.id));
+    }
 
     // Inline group name editing.
     if app.layer_edit_target == Some(EditTarget::GroupName(group.id)) {
@@ -266,7 +285,8 @@ fn render_layer_row(ui: &mut egui::Ui, app: &mut crate::LintelApp, layer: &CoreL
             }
             resp.request_focus();
         } else {
-            let name_label = egui::RichText::new(&layer.name).color(if locked {
+            let selected = app.layer_selection == Some(LayerRow::Layer(layer.id));
+            let name_label = egui::RichText::new(&layer.name).underline(selected).color(if locked {
                 egui::Color32::from_rgb(
                     SPEC.component.text.muted.r(),
                     SPEC.component.text.muted.g(),
@@ -282,7 +302,12 @@ fn render_layer_row(ui: &mut egui::Ui, app: &mut crate::LintelApp, layer: &CoreL
             let name_btn = egui::Button::new(name_label)
                 .fill(egui::Color32::TRANSPARENT)
                 .min_size(egui::vec2(0.0, 24.0));
-            let name_resp = ui.add(name_btn);
+            let name_resp = ui
+                .add(name_btn)
+                .on_hover_text("Click to select, double-click or F2 to rename");
+            if name_resp.clicked() {
+                app.layer_selection = Some(LayerRow::Layer(layer.id));
+            }
             if name_resp.double_clicked() {
                 app.layer_edit_target = Some(EditTarget::LayerName(layer.id));
             }
@@ -372,8 +397,141 @@ fn render_layer_row(ui: &mut egui::Ui, app: &mut crate::LintelApp, layer: &CoreL
     });
 }
 
-/// Render the ungrouped layers section header.
-fn render_ungrouped_header(ui: &mut egui::Ui) {
+/// Panel-scoped keyboard shortcuts for the layer table (T-227h). They act on
+/// the selected row only, so with nothing selected every key passes through
+/// untouched. `consume_key` keeps a key from reaching other handlers on the
+/// same frame.
+fn handle_layer_shortcuts(
+    ui: &mut egui::Ui,
+    app: &mut crate::LintelApp,
+    now: i64,
+    layers: &[CoreLayer],
+) {
+    use crate::command_palette::{LayerGroupPickAction, LayerPickAction, PendingForm};
+
+    let Some(row) = app.layer_selection else {
+        return;
+    };
+
+    // Space: toggle the selected layer's visibility.
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Space)) {
+        if let LayerRow::Layer(layer_id) = row {
+            if let Some(layer) = layers.iter().find(|l| l.id == layer_id) {
+                let visible = !layer.visible;
+                let _ = app.doc.apply(
+                    Command::SetLayerProperty {
+                        layer_id,
+                        property: LayerProperty::Visible(visible),
+                    },
+                    now,
+                );
+                app.persist_settings();
+            }
+        }
+    }
+
+    // K: toggle the selected layer's lock.
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::K)) {
+        if let LayerRow::Layer(layer_id) = row {
+            if let Some(layer) = layers.iter().find(|l| l.id == layer_id) {
+                let locked = !layer.locked;
+                let _ = app.doc.apply(
+                    Command::SetLayerProperty {
+                        layer_id,
+                        property: LayerProperty::Locked(locked),
+                    },
+                    now,
+                );
+                app.persist_settings();
+            }
+        }
+    }
+
+    // F2: rename the selected row in place.
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F2)) {
+        app.layer_edit_target = match row {
+            LayerRow::Layer(layer_id) => Some(EditTarget::LayerName(layer_id)),
+            LayerRow::Group(group_id) => Some(EditTarget::GroupName(group_id)),
+        };
+    }
+
+    // Del: delete through the palette's picker form, whose confirmation
+    // step (and the default layer's protection) stays intact.
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete)) {
+        match row {
+            LayerRow::Layer(layer_id) => {
+                let index = app.layer_labels().iter().position(|(id, _)| *id == layer_id);
+                if let Some(index) = index {
+                    app.palette.open_form(PendingForm::LayerPick {
+                        action: LayerPickAction::Delete,
+                        layer: index,
+                        value: false,
+                    });
+                }
+            }
+            LayerRow::Group(group_id) => {
+                let index = app
+                    .doc
+                    .project()
+                    .active_level()
+                    .map(|level| {
+                        level
+                            .layer_groups_in_order()
+                            .iter()
+                            .position(|g| g.id == group_id)
+                    })
+                    .unwrap_or_default();
+                if let Some(index) = index {
+                    app.palette.open_form(PendingForm::LayerGroupPick {
+                        action: LayerGroupPickAction::Delete,
+                        group: index,
+                        reassign: true,
+                        layer: app.first_assignable_layer_index(),
+                    });
+                }
+            }
+        }
+    }
+
+    // Shift+G: group the selected layer under a fresh group.
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::G)) {
+        if let LayerRow::Layer(layer_id) = row {
+            let level = app.doc.project().active_level().expect("level");
+            let existing: Vec<String> = level.layer_groups.iter().map(|g| g.name.clone()).collect();
+            let mut index = existing.len() + 1;
+            let mut name = format!("Group {index}");
+            while existing.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
+                index += 1;
+                name = format!("Group {index}");
+            }
+            drop(level);
+            let _ = app.doc.apply(
+                Command::CreateLayerGroup {
+                    name: name.clone(),
+                    parent: None,
+                },
+                now,
+            );
+            let group_id = app
+                .doc
+                .project()
+                .active_level()
+                .and_then(|level| level.layer_group_by_name(&name))
+                .map(|g| g.id);
+            if let Some(group_id) = group_id {
+                let _ = app.doc.apply(
+                    Command::AssignLayerToGroup {
+                        layer_id,
+                        group_id: Some(group_id),
+                    },
+                    now,
+                );
+                app.layer_selection = Some(LayerRow::Group(group_id));
+            }
+            app.persist_settings();
+        }
+    }
+}
     ui.label(
         egui::RichText::new("Ungrouped")
             .small()
@@ -405,13 +563,15 @@ fn render_footer(ui: &mut egui::Ui, app: &mut crate::LintelApp) {
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(
-                egui::RichText::new("Double-click a name to rename")
-                    .small()
-                    .color(egui::Color32::from_rgb(
-                        SPEC.component.text.hint.r(),
-                        SPEC.component.text.hint.g(),
-                        SPEC.component.text.hint.b(),
-                    )),
+                egui::RichText::new(
+                    "Click a name to select · Space/K/F2/Del/Shift+G act on it",
+                )
+                .small()
+                .color(egui::Color32::from_rgb(
+                    SPEC.component.text.hint.r(),
+                    SPEC.component.text.hint.g(),
+                    SPEC.component.text.hint.b(),
+                )),
             );
         });
     });

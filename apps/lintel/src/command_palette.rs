@@ -68,6 +68,16 @@ impl CommandPalette {
         self.pending = None;
     }
 
+    /// Open the palette directly on a pre-built parameter form, skipping the
+    /// searchable list. Keyboard shortcuts (T-227h) use this so a single key
+    /// press lands straight on the form it means to fill in.
+    pub fn open_form(&mut self, form: PendingForm) {
+        self.open = true;
+        self.query.clear();
+        self.selected = 0;
+        self.pending = Some(form);
+    }
+
     /// Remember an action as recently used, newest last and never duplicated.
     fn remember(&mut self, action: PaletteAction) {
         self.recent.retain(|recent| *recent != action);
@@ -962,7 +972,7 @@ pub(crate) const NEW_LAYER_ID: LayerId = LayerId(u64::MAX);
 
 /// A parameter form, shown inside the palette while the user fills it in.
 #[derive(Debug, Clone)]
-enum PendingForm {
+pub(crate) enum PendingForm {
     /// A new layer.
     Layer(LayerForm),
     /// One property of one existing layer.
@@ -997,7 +1007,7 @@ enum PendingForm {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LayerGroupPickAction {
+pub(crate) enum LayerGroupPickAction {
     Create,
     Rename,
     Delete,
@@ -1005,7 +1015,7 @@ enum LayerGroupPickAction {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LayerStatePickAction {
+pub(crate) enum LayerStatePickAction {
     Save,
     Restore,
     Delete,
@@ -1044,7 +1054,7 @@ impl Default for LayerForm {
 
 /// Which layer property a picker form changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LayerPickAction {
+pub(crate) enum LayerPickAction {
     Visible,
     Locked,
     Printable,
@@ -1087,7 +1097,7 @@ impl LayerStatePickAction {
 
 impl PendingForm {
     /// A fresh form for `action`, seeded from the current plan.
-    fn for_action(app: &LintelApp, action: PaletteAction) -> Self {
+    pub(crate) fn for_action(app: &LintelApp, action: PaletteAction) -> Self {
         let layer = app.first_assignable_layer_index();
         match action {
             PaletteAction::CreateLayer => PendingForm::Layer(LayerForm::default()),

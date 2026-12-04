@@ -110,6 +110,11 @@ pub struct LintelApp {
     showing_settings: bool,
     /// Layer being inline-edited (name), if any (T-227f).
     layer_edit_target: Option<crate::layers::EditTarget>,
+
+    /// Which layer-table row is selected (T-227h). `None` when nothing is
+    /// selected; the panel's keyboard shortcuts act on this row.
+    layer_selection: Option<crate::layers::LayerRow>,
+
     /// Layer whose colour picker is open, if any (T-227f).
     layer_colour_picker: Option<lintel_core::LayerId>,
 }
@@ -184,6 +189,7 @@ impl LintelApp {
             current_layer_state: saved.current_layer_state,
             showing_settings: false,
             layer_edit_target: None,
+            layer_selection: None,
             layer_colour_picker: None,
         };
         // Restore the current layer state if one was saved (T-227e).
@@ -618,6 +624,18 @@ impl LintelApp {
     fn toggle_palette(&mut self) {
         if self.palette.is_open() {
             self.palette.close();
+        } else {
+            self.palette.open();
+        }
+    }
+
+    /// Open the palette straight onto `action`'s parameter form (T-227h).
+    /// A disabled action falls back to the searchable list, where the row
+    /// shows greyed-out with its reason.
+    fn open_palette_action(&mut self, action: crate::command_palette::PaletteAction) {
+        if action.is_enabled(&self.doc, &self.selection) {
+            let form = crate::command_palette::PendingForm::for_action(self, action);
+            self.palette.open_form(form);
         } else {
             self.palette.open();
         }
@@ -1397,6 +1415,29 @@ impl LintelApp {
             // palette hint).
             if plain_keys && ui.input(|i| i.key_pressed(egui::Key::R)) {
                 self.showing_notes = true;
+            }
+            // Layer panel + state shortcuts (T-227h). F9 toggles the panel
+            // like the activity bar does; Ctrl+L shows it without hiding it
+            // again; Ctrl+R / Ctrl+Shift+R open the palette directly on the
+            // restore / save layer-state forms (R alone is Release notes).
+            if ui.input(|i| i.key_pressed(egui::Key::F9)) {
+                self.toggle_panel(panels::Panel::Layers);
+            }
+            if ui.input(
+                |i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::L),
+            ) {
+                self.panel_visibility.set_visible(panels::Panel::Layers, true);
+                self.persist_settings();
+            }
+            if ui.input(
+                |i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::R),
+            ) {
+                self.open_palette_action(crate::command_palette::PaletteAction::RestoreLayerState);
+            }
+            if ui.input(
+                |i| i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::R),
+            ) {
+                self.open_palette_action(crate::command_palette::PaletteAction::SaveLayerState);
             }
             // Check for updates (Ctrl+U mirrors the palette hint).
             if ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::U)) {
