@@ -439,17 +439,14 @@ impl PaletteAction {
                 !selection.is_empty() && level.is_some_and(|level| level.layers.len() > 1)
             }
             PaletteAction::CreateLayerGroup => level.is_some(),
-            PaletteAction::RenameLayerGroup
-            | PaletteAction::DeleteLayerGroup => {
+            PaletteAction::RenameLayerGroup | PaletteAction::DeleteLayerGroup => {
                 level.is_some_and(|level| !level.layer_groups.is_empty())
             }
             PaletteAction::AssignSelectionToLayerGroup => {
-                !selection.is_empty()
-                    && level.is_some_and(|level| !level.layer_groups.is_empty())
+                !selection.is_empty() && level.is_some_and(|level| !level.layer_groups.is_empty())
             }
             PaletteAction::SaveLayerState => level.is_some(),
-            PaletteAction::RestoreLayerState
-            | PaletteAction::DeleteLayerState => {
+            PaletteAction::RestoreLayerState | PaletteAction::DeleteLayerState => {
                 level.is_some_and(|level| !level.layer_states.is_empty())
             }
             PaletteAction::DeleteStorey => doc.project().levels.len() > 1,
@@ -1521,11 +1518,17 @@ fn layer_group_form(ui: &mut egui::Ui, form: &mut LayerGroupForm, app: &LintelAp
                 egui::ComboBox::from_id_salt("palette_layer_group_parent")
                     .selected_text(selected)
                     .show_ui(ui, |ui| {
-                        if ui.selectable_label(form.parent_group.is_none(), "None (top level)").clicked() {
+                        if ui
+                            .selectable_label(form.parent_group.is_none(), "None (top level)")
+                            .clicked()
+                        {
                             form.parent_group = None;
                         }
                         for (index, (_, name)) in groups.iter().enumerate() {
-                            if ui.selectable_label(form.parent_group == Some(index), name).clicked() {
+                            if ui
+                                .selectable_label(form.parent_group == Some(index), name)
+                                .clicked()
+                            {
                                 form.parent_group = Some(index);
                             }
                         }
@@ -2017,7 +2020,13 @@ mod tests {
         let mut app = LintelApp::build();
         let now = 0;
         app.doc
-            .apply(Command::CreateLayerGroup { name: "Shell".to_string(), parent: None }, now)
+            .apply(
+                Command::CreateLayerGroup {
+                    name: "Shell".to_string(),
+                    parent: None,
+                },
+                now,
+            )
             .expect("create parent group");
         let app = app;
         let parent_id = app
@@ -2046,7 +2055,13 @@ mod tests {
         let mut app = LintelApp::build();
         let now = 0;
         app.doc
-            .apply(Command::CreateLayerGroup { name: "Old".to_string(), parent: None }, now)
+            .apply(
+                Command::CreateLayerGroup {
+                    name: "Old".to_string(),
+                    parent: None,
+                },
+                now,
+            )
             .expect("create group");
         let app = app;
         for reassign in [false, true] {
@@ -2073,7 +2088,13 @@ mod tests {
         let mut app = LintelApp::build();
         let now = 0;
         app.doc
-            .apply(Command::CreateLayerGroup { name: "Furniture".to_string(), parent: None }, now)
+            .apply(
+                Command::CreateLayerGroup {
+                    name: "Furniture".to_string(),
+                    parent: None,
+                },
+                now,
+            )
             .expect("create group");
         app.doc
             .apply(
@@ -2110,7 +2131,12 @@ mod tests {
         let mut app = LintelApp::build();
         let now = 0;
         app.doc
-            .apply(Command::SaveLayerState { name: "All Visible".to_string() }, now)
+            .apply(
+                Command::SaveLayerState {
+                    name: "All Visible".to_string(),
+                },
+                now,
+            )
             .expect("save a state");
         let app = app;
 
