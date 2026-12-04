@@ -1402,7 +1402,7 @@ mod tests {
 
         // Create layers
         level.layers.push(Layer::new(LayerId(2), "Wall Layer"));
-        level.layers.push(LayerId(3), "Door Layer"));
+        level.layers.push(Layer::new(LayerId(3), "Door Layer"));
         level.layers.push(Layer::new(LayerId(4), "Window Layer"));
 
         // Create groups
@@ -1545,6 +1545,8 @@ mod tests {
         assert!(!level.assign_layer_to_group(LayerId::DEFAULT, Some(LayerGroupId(1))));
 
         // Unknown group rejects assign
-        assert!(!level.assign_layer_to_group(LayerId(3), Some(LayerGroupId(99)))));
+        assert!(!level.assign_layer_to_group(LayerId(3), Some(LayerGroupId(99))));
+    }
+}
     }
 }
