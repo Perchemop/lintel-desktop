@@ -153,7 +153,10 @@ fn render_group_row(
 ) {
     let group_name = group.name.clone();
     let selected = app.layer_selection == Some(LayerRow::Group(group.id));
-    let header_text = egui::RichText::new(&group_name).strong().underline(selected);
+    let mut header_text = egui::RichText::new(&group_name).strong();
+    if selected {
+        header_text = header_text.underline();
+    }
 
     let response = egui::CollapsingHeader::new(header_text)
         .default_open(!group.is_collapsed)
@@ -286,7 +289,11 @@ fn render_layer_row(ui: &mut egui::Ui, app: &mut crate::LintelApp, layer: &CoreL
             resp.request_focus();
         } else {
             let selected = app.layer_selection == Some(LayerRow::Layer(layer.id));
-            let name_label = egui::RichText::new(&layer.name).underline(selected).color(if locked {
+            let mut name_label = egui::RichText::new(&layer.name);
+            if selected {
+                name_label = name_label.underline();
+            }
+            let name_label = name_label.color(if locked {
                 egui::Color32::from_rgb(
                     SPEC.component.text.muted.r(),
                     SPEC.component.text.muted.g(),
