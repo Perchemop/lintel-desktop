@@ -128,6 +128,16 @@ pub(crate) fn wall_offset_along_centerline(wall: &lintel_core::wall::Wall, world
 
 impl LintelApp {
     fn new() -> Self {
+        let mut app = Self::build();
+        // One quiet check at startup; it fails soft when offline and never
+        // blocks the UI thread.
+        app.start_update_check();
+        app
+    }
+
+    /// Everything `new` does except the network-touching update check, so
+    /// headless unit tests can build an app without spawning a worker thread.
+    pub(crate) fn build() -> Self {
         let now = now_epoch_s();
         let doc = Document::new("Untitled plan", now);
         let update_checker =
@@ -176,10 +186,6 @@ impl LintelApp {
             layer_edit_target: None,
             layer_colour_picker: None,
         };
-        // One quiet check at startup; it fails soft when offline and never
-        // blocks the UI thread.
-        app.start_update_check();
-
         // Restore the current layer state if one was saved (T-227e).
         if let Some(ref state_name) = app.current_layer_state
             && let Some(state) = app
