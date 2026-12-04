@@ -467,7 +467,10 @@ fn handle_layer_shortcuts(
     if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete)) {
         match row {
             LayerRow::Layer(layer_id) => {
-                let index = app.layer_labels().iter().position(|(id, _)| *id == layer_id);
+                let index = app
+                    .layer_labels()
+                    .iter()
+                    .position(|(id, _)| *id == layer_id);
                 if let Some(index) = index {
                     app.palette.open_form(PendingForm::LayerPick {
                         action: LayerPickAction::Delete,
@@ -573,15 +576,13 @@ fn render_footer(ui: &mut egui::Ui, app: &mut crate::LintelApp) {
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.label(
-                egui::RichText::new(
-                    "Click a name to select · Space/K/F2/Del/Shift+G act on it",
-                )
-                .small()
-                .color(egui::Color32::from_rgb(
-                    SPEC.component.text.hint.r(),
-                    SPEC.component.text.hint.g(),
-                    SPEC.component.text.hint.b(),
-                )),
+                egui::RichText::new("Click a name to select · Space/K/F2/Del/Shift+G act on it")
+                    .small()
+                    .color(egui::Color32::from_rgb(
+                        SPEC.component.text.hint.r(),
+                        SPEC.component.text.hint.g(),
+                        SPEC.component.text.hint.b(),
+                    )),
             );
         });
     });

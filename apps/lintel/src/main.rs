@@ -1423,20 +1423,20 @@ impl LintelApp {
             if ui.input(|i| i.key_pressed(egui::Key::F9)) {
                 self.toggle_panel(panels::Panel::Layers);
             }
-            if ui.input(
-                |i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::L),
-            ) {
-                self.panel_visibility.set_visible(panels::Panel::Layers, true);
+            if ui
+                .input(|i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::L))
+            {
+                self.panel_visibility
+                    .set_visible(panels::Panel::Layers, true);
                 self.persist_settings();
             }
-            if ui.input(
-                |i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::R),
-            ) {
+            if ui
+                .input(|i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::R))
+            {
                 self.open_palette_action(crate::command_palette::PaletteAction::RestoreLayerState);
             }
-            if ui.input(
-                |i| i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::R),
-            ) {
+            if ui.input(|i| i.modifiers.command && i.modifiers.shift && i.key_pressed(egui::Key::R))
+            {
                 self.open_palette_action(crate::command_palette::PaletteAction::SaveLayerState);
             }
             // Check for updates (Ctrl+U mirrors the palette hint).
