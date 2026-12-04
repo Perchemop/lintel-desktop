@@ -1092,7 +1092,6 @@ impl PendingForm {
     /// A fresh form for `action`, seeded from the current plan.
     fn for_action(app: &LintelApp, action: PaletteAction) -> Self {
         let layer = app.first_assignable_layer_index();
-        let level = app.doc.project().active_level();
         match action {
             PaletteAction::CreateLayer => PendingForm::Layer(LayerForm::default()),
             PaletteAction::LayerVisible => PendingForm::LayerPick {
@@ -1586,6 +1585,7 @@ fn layer_group_pick_form(
                 ui.label("Reassign children to parent group:");
                 ui.checkbox(reassign, "");
             })
+            .response
             .on_hover_text("If unchecked, child groups become top-level groups.");
         }
         LayerGroupPickAction::Assign => {
