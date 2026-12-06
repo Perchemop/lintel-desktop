@@ -421,37 +421,35 @@ fn handle_layer_shortcuts(
     };
 
     // Space: toggle the selected layer's visibility.
-    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Space)) {
-        if let LayerRow::Layer(layer_id) = row {
-            if let Some(layer) = layers.iter().find(|l| l.id == layer_id) {
-                let visible = !layer.visible;
-                let _ = app.doc.apply(
-                    Command::SetLayerProperty {
-                        layer_id,
-                        property: LayerProperty::Visible(visible),
-                    },
-                    now,
-                );
-                app.persist_settings();
-            }
-        }
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Space))
+        && let LayerRow::Layer(layer_id) = row
+        && let Some(layer) = layers.iter().find(|l| l.id == layer_id)
+    {
+        let visible = !layer.visible;
+        let _ = app.doc.apply(
+            Command::SetLayerProperty {
+                layer_id,
+                property: LayerProperty::Visible(visible),
+            },
+            now,
+        );
+        app.persist_settings();
     }
 
     // K: toggle the selected layer's lock.
-    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::K)) {
-        if let LayerRow::Layer(layer_id) = row {
-            if let Some(layer) = layers.iter().find(|l| l.id == layer_id) {
-                let locked = !layer.locked;
-                let _ = app.doc.apply(
-                    Command::SetLayerProperty {
-                        layer_id,
-                        property: LayerProperty::Locked(locked),
-                    },
-                    now,
-                );
-                app.persist_settings();
-            }
-        }
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::K))
+        && let LayerRow::Layer(layer_id) = row
+        && let Some(layer) = layers.iter().find(|l| l.id == layer_id)
+    {
+        let locked = !layer.locked;
+        let _ = app.doc.apply(
+            Command::SetLayerProperty {
+                layer_id,
+                property: LayerProperty::Locked(locked),
+            },
+            now,
+        );
+        app.persist_settings();
     }
 
     // F2: rename the selected row in place.
@@ -504,42 +502,43 @@ fn handle_layer_shortcuts(
     }
 
     // Shift+G: group the selected layer under a fresh group.
-    if ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::G)) {
-        if let LayerRow::Layer(layer_id) = row {
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::G))
+        && let LayerRow::Layer(layer_id) = row
+    {
+        let existing: Vec<String> = {
             let level = app.doc.project().active_level().expect("level");
-            let existing: Vec<String> = level.layer_groups.iter().map(|g| g.name.clone()).collect();
-            let mut index = existing.len() + 1;
-            let mut name = format!("Group {index}");
-            while existing.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
-                index += 1;
-                name = format!("Group {index}");
-            }
-            drop(level);
+            level.layer_groups.iter().map(|g| g.name.clone()).collect()
+        };
+        let mut index = existing.len() + 1;
+        let mut name = format!("Group {index}");
+        while existing.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
+            index += 1;
+            name = format!("Group {index}");
+        }
+        let _ = app.doc.apply(
+            Command::CreateLayerGroup {
+                name: name.clone(),
+                parent: None,
+            },
+            now,
+        );
+        let group_id = app
+            .doc
+            .project()
+            .active_level()
+            .and_then(|level| level.layer_group_by_name(&name))
+            .map(|g| g.id);
+        if let Some(group_id) = group_id {
             let _ = app.doc.apply(
-                Command::CreateLayerGroup {
-                    name: name.clone(),
-                    parent: None,
+                Command::AssignLayerToGroup {
+                    layer_id,
+                    group_id: Some(group_id),
                 },
                 now,
             );
-            let group_id = app
-                .doc
-                .project()
-                .active_level()
-                .and_then(|level| level.layer_group_by_name(&name))
-                .map(|g| g.id);
-            if let Some(group_id) = group_id {
-                let _ = app.doc.apply(
-                    Command::AssignLayerToGroup {
-                        layer_id,
-                        group_id: Some(group_id),
-                    },
-                    now,
-                );
-                app.layer_selection = Some(LayerRow::Group(group_id));
-            }
-            app.persist_settings();
+            app.layer_selection = Some(LayerRow::Group(group_id));
         }
+        app.persist_settings();
     }
 }
 

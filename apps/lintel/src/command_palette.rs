@@ -1022,13 +1022,13 @@ pub(crate) enum LayerStatePickAction {
 }
 
 #[derive(Debug, Clone, Default)]
-struct LayerGroupForm {
+pub(crate) struct LayerGroupForm {
     name: String,
     parent_group: Option<usize>,
 }
 
 #[derive(Debug, Clone)]
-struct LayerForm {
+pub(crate) struct LayerForm {
     name: String,
     colour: String,
     linetype: usize,
