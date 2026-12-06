@@ -1430,15 +1430,18 @@ mod tests {
         level.layer_mut(LayerId(6)).expect("door layer").visible = false;
         level.set_layer_group_collapsed(LayerGroupId(2), true);
 
-        // Save full state
+        // Save full state (door layer hidden).
         level.save_layer_state("Doors Hidden").expect("save state");
 
-        // Restore and verify
+        // Change a layer after saving, so restoring has something to undo.
+        level.layer_mut(LayerId(6)).expect("door layer").visible = true;
+
+        // Restore and verify the saved state comes back.
         let changes = level
             .restore_layer_state("Doors Hidden")
             .expect("restore state");
         assert!(changes >= 1);
-        assert!(level.layer(LayerId(6)).expect("door layer").visible);
+        assert!(!level.layer(LayerId(6)).expect("door layer").visible);
         assert!(level.layer_state("doors hidden").is_some());
     }
 
@@ -1519,12 +1522,14 @@ mod tests {
         assert_eq!(next_session.layer_states.len(), 1);
         assert!(next_session.layer_state("test state").is_some());
 
-        // The state still restores onto the layers it describes.
+        // The state still restores onto the layers it describes: change the
+        // layer after the round trip, then restore the saved (hidden) state.
+        next_session.layer_mut(LayerId(2)).expect("layer").visible = true;
         let changes = next_session
             .restore_layer_state("Test State")
             .expect("restore state");
         assert_eq!(changes, 1);
-        assert!(next_session.layer(LayerId(2)).expect("layer").visible);
+        assert!(!next_session.layer(LayerId(2)).expect("layer").visible);
     }
 
     /// Test: validation errors (duplicate names, default layer grouping, etc.)
