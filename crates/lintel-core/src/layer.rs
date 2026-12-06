@@ -15,7 +15,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::ids::{DimensionId, LabelId, LayerId, OpeningId, WallId};
+use crate::ids::{DimensionId, LabelId, LayerGroupId, LayerId, OpeningId, WallId};
 
 /// Name of the layer every level starts with.
 pub const DEFAULT_LAYER_NAME: &str = "0";
@@ -319,6 +319,135 @@ impl EntitySelector {
     }
 }
 
+/// A named group of layers for organizational purposes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LayerGroup {
+    pub id: LayerGroupId,
+    pub name: String,
+    pub layer_ids: Vec<LayerId>,
+    pub is_collapsed: bool,
+    #[serde(default)]
+    pub parent_id: Option<LayerGroupId>,
+}
+
+impl LayerGroup {
+    /// A new layer group with the given name.
+    pub fn new(id: LayerGroupId, name: impl Into<String>) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            layer_ids: Vec::new(),
+            is_collapsed: false,
+            parent_id: None,
+        }
+    }
+
+    /// A new layer group with a parent.
+    pub fn new_with_parent(
+        id: LayerGroupId,
+        name: impl Into<String>,
+        parent_id: LayerGroupId,
+    ) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            layer_ids: Vec::new(),
+            is_collapsed: false,
+            parent_id: Some(parent_id),
+        }
+    }
+
+    /// True when the group has no layers.
+    pub fn is_empty(&self) -> bool {
+        self.layer_ids.is_empty()
+    }
+}
+
+/// Snapshot of a single layer's properties for a layer state.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LayerSnapshot {
+    pub layer_id: LayerId,
+    pub name: String,
+    pub color: Option<Rgb>,
+    pub linetype: Linetype,
+    pub lineweight_mm: f64,
+    pub visible: bool,
+    pub locked: bool,
+    pub printable: bool,
+}
+
+impl LayerSnapshot {
+    /// Create a snapshot from a layer.
+    pub fn from_layer(layer: &Layer) -> Self {
+        Self {
+            layer_id: layer.id,
+            name: layer.name.clone(),
+            color: layer.color,
+            linetype: layer.linetype,
+            lineweight_mm: layer.lineweight_mm,
+            visible: layer.visible,
+            locked: layer.locked,
+            printable: layer.printable,
+        }
+    }
+
+    /// Apply this snapshot to a layer.
+    pub fn apply_to_layer(&self, layer: &mut Layer) {
+        layer.name = self.name.clone();
+        layer.color = self.color;
+        layer.linetype = self.linetype;
+        layer.lineweight_mm = self.lineweight_mm;
+        layer.visible = self.visible;
+        layer.locked = self.locked;
+        layer.printable = self.printable;
+    }
+}
+
+/// A named snapshot of all layer properties at a point in time.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LayerState {
+    pub name: String,
+    pub layer_snapshots: Vec<LayerSnapshot>,
+}
+
+impl LayerState {
+    /// Create a new layer state from the current level's layers.
+    pub fn new(name: impl Into<String>, layers: &[Layer]) -> Self {
+        Self {
+            name: name.into(),
+            layer_snapshots: layers.iter().map(LayerSnapshot::from_layer).collect(),
+        }
+    }
+
+    /// Restore this state to the given layers.
+    /// Returns the list of property changes for undo.
+    pub fn restore_to_layers(&self, layers: &mut [Layer]) -> Vec<LayerPropertyChange> {
+        let mut changes = Vec::new();
+        for snapshot in &self.layer_snapshots {
+            if let Some(layer) = layers.iter_mut().find(|l| l.id == snapshot.layer_id) {
+                let old = LayerSnapshot::from_layer(layer);
+                if old != *snapshot {
+                    snapshot.apply_to_layer(layer);
+                    changes.push(LayerPropertyChange {
+                        layer_id: snapshot.layer_id,
+                        old,
+                        new: snapshot.clone(),
+                    });
+                }
+            }
+        }
+        changes
+    }
+}
+
+/// A single layer property change, for undo history.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LayerPropertyChange {
+    pub layer_id: LayerId,
+    pub old: LayerSnapshot,
+    pub new: LayerSnapshot,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -579,5 +708,114 @@ mod tests {
             assert!(!selector.label().is_empty());
             assert!(selector.value() > 0);
         }
+    }
+
+    #[test]
+    fn layer_group_round_trips_through_json() {
+        let mut group = LayerGroup::new(LayerGroupId(1), "Architectural");
+        group.layer_ids = vec![LayerId(2), LayerId(3)];
+        group.is_collapsed = false;
+        group.parent_id = None;
+
+        let json = serde_json::to_string(&group).expect("serialize");
+        let back: LayerGroup = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, group);
+    }
+
+    #[test]
+    fn layer_group_with_parent_round_trips_through_json() {
+        let group = LayerGroup::new_with_parent(LayerGroupId(2), "Walls", LayerGroupId(1));
+
+        let json = serde_json::to_string(&group).expect("serialize");
+        let back: LayerGroup = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, group);
+        assert_eq!(back.parent_id, Some(LayerGroupId(1)));
+    }
+
+    #[test]
+    fn layer_snapshot_from_and_apply_to_layer() {
+        let mut layer = Layer::new(LayerId(2), "Walls");
+        layer.color = Some(Rgb::new(255, 0, 0));
+        layer.linetype = Linetype::Dashed {
+            dash: 6.0,
+            gap: 3.0,
+        };
+        layer.lineweight_mm = 0.5;
+        layer.visible = false;
+        layer.locked = true;
+        layer.printable = false;
+
+        let snapshot = LayerSnapshot::from_layer(&layer);
+        assert_eq!(snapshot.layer_id, LayerId(2));
+        assert_eq!(snapshot.name, "Walls");
+        assert_eq!(snapshot.color, Some(Rgb::new(255, 0, 0)));
+        assert_eq!(
+            snapshot.linetype,
+            Linetype::Dashed {
+                dash: 6.0,
+                gap: 3.0
+            }
+        );
+        assert_eq!(snapshot.lineweight_mm, 0.5);
+        assert!(!snapshot.visible);
+        assert!(snapshot.locked);
+        assert!(!snapshot.printable);
+
+        let mut target = Layer::new(LayerId(2), "Different");
+        snapshot.apply_to_layer(&mut target);
+        assert_eq!(target.name, "Walls");
+        assert_eq!(target.color, Some(Rgb::new(255, 0, 0)));
+        assert_eq!(
+            target.linetype,
+            Linetype::Dashed {
+                dash: 6.0,
+                gap: 3.0
+            }
+        );
+        assert_eq!(target.lineweight_mm, 0.5);
+        assert!(!target.visible);
+        assert!(target.locked);
+        assert!(!target.printable);
+    }
+
+    #[test]
+    fn layer_state_new_and_restore() {
+        let layers = vec![
+            Layer::default_layer(),
+            Layer::new(LayerId(2), "Walls"),
+            Layer::new(LayerId(3), "Doors"),
+        ];
+
+        let state = LayerState::new("Test State", &layers);
+        assert_eq!(state.name, "Test State");
+        assert_eq!(state.layer_snapshots.len(), 3);
+
+        let mut restore_layers = vec![
+            Layer::default_layer(),
+            Layer::new(LayerId(2), "Walls Modified"),
+            Layer::new(LayerId(3), "Doors Modified"),
+        ];
+        let changes = state.restore_to_layers(&mut restore_layers);
+        assert_eq!(changes.len(), 2); // default layer unchanged, 2 modified
+        assert_eq!(restore_layers[1].name, "Walls");
+        assert_eq!(restore_layers[2].name, "Doors");
+    }
+
+    #[test]
+    fn layer_property_change_round_trips_through_json() {
+        let old = LayerSnapshot::from_layer(&Layer::default_layer());
+        let mut new_layer = Layer::new(LayerId(2), "Walls");
+        new_layer.color = Some(Rgb::new(1, 2, 3));
+        let new = LayerSnapshot::from_layer(&new_layer);
+
+        let change = LayerPropertyChange {
+            layer_id: LayerId(2),
+            old,
+            new,
+        };
+
+        let json = serde_json::to_string(&change).expect("serialize");
+        let back: LayerPropertyChange = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, change);
     }
 }
