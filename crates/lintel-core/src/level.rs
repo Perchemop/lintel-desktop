@@ -1427,10 +1427,7 @@ mod tests {
         assert!(arch_layers.contains(&LayerId(5)));
 
         // Set some layer properties
-        level
-            .layer_mut(LayerId(6))
-            .expect("door layer")
-            .visible = false;
+        level.layer_mut(LayerId(6)).expect("door layer").visible = false;
         level.set_layer_group_collapsed(LayerGroupId(2), true);
 
         // Save full state
@@ -1500,30 +1497,34 @@ mod tests {
         assert_eq!(in_steel[0].id, LayerId(8));
     }
 
-    /// Test: AppSettings layer state persistence across sessions
+    /// Test: a saved layer state survives a session boundary — the level is
+    /// written to disk and read back into a *new* instance, which is what a
+    /// restarted app holds. The state is still there and still restores.
+    ///
+    /// The settings-file round trip belongs to the app crate (`AppSettings`
+    /// lives there, not in the core); this is the core-level half of the
+    /// same promise.
     #[test]
-    fn app_settings_layer_state_persistence() {
-        use crate::settings::AppSettings;
-
+    fn a_saved_layer_state_survives_a_session_boundary() {
         let mut level = Level::new(LevelId(1), "Level 0", 0.0);
         level.layers.push(Layer::new(LayerId(2), "Test Layer"));
         level.layer_mut(LayerId(2)).expect("layer").visible = false;
         level.save_layer_state("Test State").expect("save");
 
-        // Simulate AppSettings persistence
-        let settings = AppSettings {
-            theme_mode: crate::ThemeMode::Dark,
-            panel_visibility: crate::panels::Panels::default(),
-            layer_states: level.layer_states.clone(),
-            current_layer_state: Some("Test State".to_string()),
-        };
+        // Write the level out and read it back into a fresh instance: the
+        // next session's copy of this level.
+        let json = serde_json::to_string(&level).expect("serialize level");
+        let mut next_session: Level = serde_json::from_str(&json).expect("deserialize level");
 
-        let json = serde_json::to_string(&settings).expect("serialize settings");
-        let restored: AppSettings =
-            serde_json::from_str(&json).expect("deserialize settings");
+        assert_eq!(next_session.layer_states.len(), 1);
+        assert!(next_session.layer_state("test state").is_some());
 
-        assert_eq!(restored.layer_states.len(), 1);
-        assert_eq!(restored.current_layer_state, Some("Test State".to_string()));
+        // The state still restores onto the layers it describes.
+        let changes = next_session
+            .restore_layer_state("Test State")
+            .expect("restore state");
+        assert_eq!(changes, 1);
+        assert!(next_session.layer(LayerId(2)).expect("layer").visible);
     }
 
     /// Test: validation errors (duplicate names, default layer grouping, etc.)
