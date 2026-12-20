@@ -2,11 +2,6 @@
 //!
 //! Pattern copied from `spaceui` `Theme::install()` returning `Regions`
 //! (spec v0.20.0 AC-06, T-005). All colours/spacing from theme tokens.
-//!
-//! #![allow(dead_code)] — shell functions are no longer called from main.rs
-//! (v0.22.0 workbench shell replaces the layout), but are kept for reference.
-
-#![allow(dead_code)]
 
 use crate::app::tool::Tool;
 use crate::canvas::{Canvas, CanvasResponse, SnapModeKind, world_to_screen};
@@ -27,6 +22,9 @@ use lintel_core::{geom::Point2, join::PlanGeometry};
 /// The fields are the regions API contract (T-005 spaceui pattern): the
 /// shell consumes the render side-effects itself, and callers (main.rs,
 /// tests/shell.rs) read the responses they need.
+// The regions API contract fields canvas_input, inspector, and palette are not
+// read by any caller yet (tests/shell.rs reads title_bar/rail/canvas/status_bar
+// only); they stay staged for the shell's full adoption (T-005).
 #[allow(dead_code)]
 pub struct Regions {
     /// Top title bar response.

@@ -1133,11 +1133,6 @@ pub struct CanvasHints {
 }
 
 impl CanvasHints {
-    #[allow(dead_code)]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// Update the fade animation based on what is currently hovered.
     pub fn update(&mut self, hovered: Option<HoveredEntity>, dt: f64) {
         let changed = self.hovered_entity != hovered;

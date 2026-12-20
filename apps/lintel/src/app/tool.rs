@@ -18,6 +18,8 @@ pub enum Tool {
 }
 
 /// All tools, in activity bar order.
+// Tool palette registry pending rail adoption; the activity bar iterates this
+// list (T-228 UI keys may adopt the rail form soon).
 #[allow(dead_code)]
 pub const ALL: [Tool; 12] = [
     Tool::Select,
