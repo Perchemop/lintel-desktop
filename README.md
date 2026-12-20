@@ -25,13 +25,15 @@ That's it — Lintel opens with a blank sheet and a toolbar on the side.
 - **Draw walls.** Pick the Wall tool and click twice on the sheet to draw a wall, then move it where you like. Wall thickness and height are adjustable.
 - **Place doors and windows.** Pick the Door or Window tool and click on a wall. Openings sit inside the wall and can be moved, resized, or flipped.
 - **Add and delete storeys.** Organise your building floor by floor, name each storey and set its elevation.
+- **Organise layers.** Named layer states save and restore a layer's visibility, lock, colour, linetype, lineweight and printable flag; layers join collapsible groups (1.1.0).
 - **Add dimension lines.** Annotate the plan with measurements; drag a dimension line to move it, or edit its offset precisely.
 - **Measure areas and lengths.** Shift+M reports a selected room's area and perimeter; the Inspector shows level and project wall/opening totals (0.11.0).
-- **Snap and select precisely.** Snapping to endpoints, midpoints, intersections and more, plus window/crossing/fence selection and a Ctrl+K command palette (0.12.1).- **Work in your units.** Switch the whole plan between metric (mm) and imperial (feet/inches), and rename the project, from the Inspector.
+- **Snap and select precisely.** Snapping to endpoints, midpoints, intersections and more, plus window/crossing/fence selection and a Ctrl+K command palette (0.12.1).
+- **Work in your units.** Switch the whole plan between metric (mm) and imperial (feet/inches), and rename the project, from the Inspector.
 - **Undo and redo.** Every change can be stepped back.
 - **Save and reopen plans.** Plans are saved as plain JSON files — a simple, readable format you can back up or copy anywhere.
 - **Export a PDF sheet.** Turn the current level into a PDF sheet with a border, title block, scale label, and sheet number — from **File → Export sheet…** or Ctrl+E.
-- **Work from the keyboard.** Ctrl+N/O/S create, open and save; W, S, D, N and M pick the Wall, Select, Door, Window and Dimension tools.
+- **Work from the keyboard.** Ctrl+N/O/S create, open and save; W, S, D, N and M pick the Wall, Select, Door, Window and Dimension tools; F9 toggles the Layers panel.
 
 *Screenshots are coming.*
 
@@ -45,13 +47,14 @@ That's it — Lintel opens with a blank sheet and a toolbar on the side.
 
 ## Project status and roadmap
 
-Lintel is young and actively developed. The 0.12.1 release adds enhanced
-snapping, window/crossing/fence selection, a Ctrl+K command palette, layers and
-construction geometry; 0.11.0 added a measurements tool with unit-aware area and
-perimeter readouts; 0.8.0 fixed keyboard focus so shortcuts keep working after
-you tab to the canvas; and 0.5.0 brought a real Windows installer. Work in
-progress for v0.13.0: anchored dimensions and construction tools in the UI.
-Screen-reader spot-checks on Windows/macOS are next. See:
+Lintel is young and actively developed. The 1.1.0 release adds layer states and
+layer groups; 1.0.0 is the first stable major release, with all T-220..T-240
+capabilities implemented and cross-platform installers (Linux, macOS, Windows).
+Work in progress for v1.2.0: dynamic blocks (T-228). Earlier releases brought
+enhanced snapping and a command palette (0.12.1), unit-aware measurements
+(0.11.0), a real Windows installer (0.5.0), and keyboard focus that survives
+tabbing to the canvas (0.8.0). Screen-reader spot-checks on Windows/macOS are
+next. See:
 
 - [`ROADMAP.md`](ROADMAP.md) — what is done and what is planned
 - [`CHANGELOG.md`](CHANGELOG.md) — release-by-release history
