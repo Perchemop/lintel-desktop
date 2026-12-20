@@ -17,6 +17,8 @@ pub enum Panel {
 }
 
 /// All panels, in activity bar toggle order.
+// Panel registry pending activity-bar adoption; the bar iterates this list
+// (T-228 UI keys may adopt the rail form soon).
 #[allow(dead_code)]
 pub const ALL: [Panel; 5] = [
     Panel::Inspector,
@@ -39,6 +41,7 @@ impl Panel {
     }
 
     /// Stable panel id for serialization.
+    // Pending adoption: the workbench has not persisted panel ids yet.
     #[allow(dead_code)]
     pub fn id(self) -> &'static str {
         match self {

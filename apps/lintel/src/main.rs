@@ -1,11 +1,6 @@
 //! Lintel desktop shell — eframe/egui GUI wired to `lintel-core` commands.
 //! Every user interaction goes through a `Command`; the core model updates
 //! headlessly, and the UI re-renders from the new state (addendum K.3).
-//!
-//! #![allow(dead_code)] — v0.22.0 workbench shell replaces the old layout
-//! incrementally; shell.rs methods and app helpers are kept for reference.
-
-#![allow(dead_code)]
 
 use crate::canvas::{
     Canvas, Draft, HoveredEntity, Selection, SelectionBand, SelectionModeKind, SnapModeKind,
@@ -34,12 +29,10 @@ mod app;
 mod canvas;
 mod command_palette;
 mod components;
-mod constraints_panel;
 mod dimension_ui;
 mod inspector;
 mod layers;
 mod layout;
-mod output;
 mod panels;
 mod release_notes;
 mod settings;
@@ -233,6 +226,9 @@ impl LintelApp {
     }
 
     /// Collect a finished update check without blocking the UI thread.
+    // Consumed by app::shell::regions (T-005); the v0.22.0 workbench shell
+    // (main.rs) renders its own layout and does not poll the update channel.
+    #[allow(dead_code)]
     fn poll_update(&mut self) {
         let result = self.update_rx.as_ref().map(|rx| rx.try_recv());
         match result {
@@ -621,6 +617,9 @@ impl LintelApp {
     }
 
     /// Open or close the command palette, sharing one rule everywhere.
+    // Consumed by app::shell::regions (T-005); the v0.22.0 workbench shell
+    // (main.rs) toggles the palette through its own path.
+    #[allow(dead_code)]
     fn toggle_palette(&mut self) {
         if self.palette.is_open() {
             self.palette.close();

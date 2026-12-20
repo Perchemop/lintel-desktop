@@ -2,11 +2,6 @@
 //!
 //! Pattern copied from `spaceui` `Theme::install()` returning `Regions`
 //! (spec v0.20.0 AC-06, T-005). All colours/spacing from theme tokens.
-//!
-//! #![allow(dead_code)] — shell functions are no longer called from main.rs
-//! (v0.22.0 workbench shell replaces the layout), but are kept for reference.
-
-#![allow(dead_code)]
 
 use crate::app::tool::Tool;
 use crate::canvas::{Canvas, CanvasResponse, SnapModeKind, world_to_screen};
@@ -27,6 +22,9 @@ use lintel_core::{geom::Point2, join::PlanGeometry};
 /// The fields are the regions API contract (T-005 spaceui pattern): the
 /// shell consumes the render side-effects itself, and callers (main.rs,
 /// tests/shell.rs) read the responses they need.
+// The regions API contract fields canvas_input, inspector, and palette are not
+// read by any caller yet (tests/shell.rs reads title_bar/rail/canvas/status_bar
+// only); they stay staged for the shell's full adoption (T-005).
 #[allow(dead_code)]
 pub struct Regions {
     /// Top title bar response.
@@ -50,6 +48,9 @@ pub struct Regions {
 ///
 /// This follows the `spaceui` pattern: `Theme::install(ui) -> Regions`
 /// where the caller fills each region with content.
+// Reference shell (T-005): exercised by src/tests/shell.rs; the v0.22.0
+// workbench shell (main.rs) renders its own layout instead.
+#[allow(dead_code)]
 pub fn regions(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) -> Regions {
     // Poll update check
     app.poll_update();
@@ -225,6 +226,8 @@ pub fn regions(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) -> Regio
 }
 
 /// Title bar region: app name, window controls, breadcrumb.
+// Reference shell (T-005); called by `regions`, exercised by src/tests/shell.rs.
+#[allow(dead_code)]
 fn title_bar(ui: &mut egui::Ui, app: &mut crate::LintelApp, _now: i64) -> egui::Response {
     let resp = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = theme::SPACING_MD;
@@ -277,6 +280,8 @@ fn title_bar(ui: &mut egui::Ui, app: &mut crate::LintelApp, _now: i64) -> egui::
 }
 
 /// Rail region: tool palette with groups (draw, modify, snap, layers).
+// Reference shell (T-005); called by `regions`, exercised by src/tests/shell.rs.
+#[allow(dead_code)]
 fn rail(ui: &mut egui::Ui, app: &mut crate::LintelApp) -> egui::Response {
     let resp = ui.vertical(|ui| {
         ui.set_min_width(200.0);
@@ -371,6 +376,8 @@ fn rail(ui: &mut egui::Ui, app: &mut crate::LintelApp) -> egui::Response {
 }
 
 /// A tool button in the rail.
+// Reference shell (T-005); called by `rail`, exercised by src/tests/shell.rs.
+#[allow(dead_code)]
 fn tool_button(
     ui: &mut egui::Ui,
     app: &mut crate::LintelApp,
@@ -394,6 +401,8 @@ fn tool_button(
 }
 
 /// A snap mode chip in the rail.
+// Reference shell (T-005); called by `rail`, exercised by src/tests/shell.rs.
+#[allow(dead_code)]
 fn snap_chip(ui: &mut egui::Ui, app: &mut crate::LintelApp, kind: SnapModeKind, key: &str) {
     let active = app.snap_modes.enabled(kind);
     let label = format!("{} ({})", kind.label(), key);
@@ -413,6 +422,8 @@ fn snap_chip(ui: &mut egui::Ui, app: &mut crate::LintelApp, kind: SnapModeKind, 
     }
 }
 
+// Reference shell (T-005) clock helper; called by `title_bar`.
+#[allow(dead_code)]
 fn now_epoch_s() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

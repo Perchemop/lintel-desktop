@@ -1008,6 +1008,8 @@ pub(crate) enum PendingForm {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LayerGroupPickAction {
+    // Pending adoption: the create-group form is not wired to a palette action yet.
+    #[allow(dead_code)]
     Create,
     Rename,
     Delete,

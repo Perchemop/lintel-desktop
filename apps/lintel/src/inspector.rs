@@ -2,9 +2,8 @@
 //! view controls. All edits flow through `lintel_core::Command` values
 //! returned here and applied by the shell.
 //!
-//! #![allow(dead_code)] — inspector functions are called from shell.rs which
-//! is no longer the main layout path (v0.22.0 workbench shell replaces it
-//! incrementally).
+//! `inspector()` is consumed by `app::shell::regions` (T-005); the v0.22.0
+//! workbench shell (main.rs) renders its panel content directly.
 
 use crate::canvas::Selection;
 use crate::theme::SPEC;
@@ -23,6 +22,10 @@ use lintel_core::{
 
 /// Transient drafts the Inspector keeps between frames (edits that are only
 /// committed when the user presses Apply / Add).
+// Reference inspector (T-208/T-222): several fields are only read by the
+// reference `inspector()` below, which the v0.22.0 workbench shell does not
+// render; they stay staged for the inspector's full shell adoption.
+#[allow(dead_code)]
 #[derive(Debug)]
 pub struct InspectorDraft {
     /// Name being typed for a new storey.
@@ -73,6 +76,9 @@ impl Default for InspectorDraft {
     }
 }
 
+// Reference inspector (T-208/T-222): consumed by `app::shell::regions` (T-005);
+// the v0.22.0 workbench shell (main.rs) renders its panel content directly.
+#[allow(dead_code)]
 pub fn inspector(
     ui: &mut egui::Ui,
     doc: &Document,
@@ -1002,6 +1008,8 @@ pub fn inspector(
         .or(viewports_cmd)
 }
 
+// Reference inspector field group (T-208/T-222); reached from `inspector()`.
+#[allow(dead_code)]
 fn wall_fields(ui: &mut egui::Ui, id: WallId, wall: &lintel_core::wall::Wall) -> Option<Command> {
     let mut command: Option<Command> = None;
     let mut thickness = wall.thickness;
@@ -1058,6 +1066,8 @@ fn wall_fields(ui: &mut egui::Ui, id: WallId, wall: &lintel_core::wall::Wall) ->
     command
 }
 
+// Reference inspector field group (T-208/T-222); reached from `inspector()`.
+#[allow(dead_code)]
 fn opening_fields(
     ui: &mut egui::Ui,
     doc: &Document,
@@ -1156,25 +1166,8 @@ fn opening_fields(
     command
 }
 
-/// Dock-panel wrapper for the Inspector content (v0.22.0, T-222).
-///
-/// Extracts the fields the shell needs from `app` and delegates to
-/// [`inspector`], applying any returned `Command` to the document.
-pub fn inspector_dock(ui: &mut egui::Ui, app: &mut crate::LintelApp, now: i64) {
-    let cmd = inspector(
-        ui,
-        &app.doc,
-        &app.selection,
-        &mut app.snap,
-        &mut app.inspector_draft,
-        app.tool == crate::app::tool::Tool::Measurements,
-        app.selected_block_instance,
-    );
-    if let Some(cmd) = cmd {
-        let _ = app.doc.apply(cmd, now);
-    }
-}
-
+// Reference inspector field group (T-208/T-222); reached from `inspector()`.
+#[allow(dead_code)]
 fn dimension_fields(
     ui: &mut egui::Ui,
     id: DimensionId,
@@ -1447,6 +1440,8 @@ fn dimension_fields(
     command
 }
 
+// Reference inspector field group (T-208/T-222); reached from `inspector()`.
+#[allow(dead_code)]
 fn label_fields(
     ui: &mut egui::Ui,
     id: LabelId,
@@ -1508,6 +1503,8 @@ fn label_fields(
     command
 }
 
+// Reference inspector field group (T-208/T-222); reached from `inspector()`.
+#[allow(dead_code)]
 fn block_instance_fields(
     ui: &mut egui::Ui,
     id: BlockId,
