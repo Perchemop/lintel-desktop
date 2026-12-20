@@ -165,3 +165,4 @@ Guide §12.1 — Suite-wide standards:
 - 2026-11-17: Added R-17.2 (CAP-127, delete a single block instance) and R-17.3 (CAP-128, WCAG AA contrast gate) for v0.17.0.
 - 2026-11-18: Added R-18.1–R-18.7 for the v0.18.0 design-system release (WCAG AA contrast gate, CAP-127/keyboard truth, `egui_kittest`, button patterns, ThemeSpec three-tier tokens, ledger/authorship migration, D-032).
 - 2026-11-19: Added R-19.1–R-19.7 and CAP-129–CAP-135 for v0.19.0 (snap-marker tokens and construction-stroke contrast, the D-032 Inspector bindings, F7/F8 aliases and keyboard block-instance selection); evidence recorded in `docs/parity.md`.
+- 2026-12-20: Added R-20.1–R-20.5 for v1.1.0 (layer states + layer groups, T-227).

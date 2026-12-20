@@ -550,9 +550,9 @@ quoted in the notes, version bump 0.22.0 → 0.22.1 before the tag.
 
 | Slice | Ticket | Status |
 |-------|--------|--------|
-| Layer states+groups | T-227 | Created, ready for implementation |
-| Dynamic blocks | T-228 | Created, ready for implementation |
-| Annotative/baseline dimensions | T-229 | Created, ready for implementation |
+| Layer states+groups | T-227 | Shipped (v1.1.0, PR #107) |
+| Dynamic blocks | T-228 | Ready for implementation (v1.2.0) |
+| Annotative/baseline dimensions | T-229 | Ready for implementation |
 
 ### Remaining Candidates from Backlog
 
@@ -569,9 +569,31 @@ quoted in the notes, version bump 0.22.0 → 0.22.1 before the tag.
 
 **Readiness:** 100% — all T-220..T-240 tickets implemented and verified green in CI; v0.22.1 released; v1.0.0 preparation ready.
 
+## v1.1.0 — Layer States + Layer Groups
+
+**Status:** Released — merged to main 2026-12-20 (PR #107, squash `8776b44`).
+
+| ID | Capability | Done |
+|---|-----------|------|
+| T-227a | Core types `LayerGroup`, `LayerGroupId`, `LayerState`, `LayerSnapshot`, `LayerPropertyChange` | ✓ |
+| T-227b | `Level` owns `layer_groups`, `layer_states`, display order | ✓ |
+| T-227c | Core commands: create/delete/rename group, assign, collapse, save/restore/delete state | ✓ |
+| T-227d | `Level` serde carries the new fields; old files still load | ✓ |
+| T-227e | `AppSettings.saved_layer_states` + `current_layer_state` persistence | ✓ |
+| T-227f | Full layer table: collapsible groups, visibility, lock, colour, linetype, lineweight, printable | ✓ |
+| T-227g | Command-palette forms for every group and state command | ✓ |
+| T-227h | Shortcuts: Space, K, F2, Del, Shift+G, F9, Ctrl+L, Ctrl+R, Ctrl+Shift+R | ✓ |
+| T-227i | Headless core tests: workflow, deletion, nesting, round trip, session boundary, validation | ✓ |
+
+CI evidence: run `47625855721` — check (fmt + clippy `-D warnings` + 471
+headless tests), contrast-test, kittest, build-matrix ubuntu/macos/windows,
+pr-author-is-dev all green.
+
+**Readiness:** 100% — released.
+
 ## v1.0.0 — First Stable Major Release
 
-**Status:** Planning — all current features complete; ready for version bump, CHANGELOG entry, release notes, tag, and multi-platform release.
+**Status:** Released 2026-12-02 — version bumped, CHANGELOG entry added, tag `v1.0.0` and GitHub Release published with multi-platform artefacts.
 
 ### Scope
 
@@ -579,9 +601,9 @@ quoted in the notes, version bump 0.22.0 → 0.22.1 before the tag.
 |---|-----------|------|
 | All T-220..T-240 | Complete feature set | ✓ |
 | CAP-001 through CAP-141 | All documented capabilities | ✓ |
-| Version bump | 0.22.1 → 1.0.0 | — |
-| CHANGELOG v1.0.0 section | Release notes | — |
-| Tag `v1.0.0` | Git tag + GitHub Release | — |
+| Version bump | 0.22.1 → 1.0.0 | ✓ |
+| CHANGELOG v1.0.0 section | Release notes | ✓ |
+| Tag `v1.0.0` | Git tag + GitHub Release | ✓ |
 | Multi-platform installers | Linux/macOS/Windows artefacts | CI build-matrix |
 
 ### Release gate (guide §12.1)

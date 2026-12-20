@@ -12,7 +12,7 @@ This repository is governed by the suite guide and the global ruleset.
   first-reader; refactor → commit-archaeologist; plus the native
   verify-and-stop / surgical-patch / safe-refactor / investigate-first /
   lean-build / migration skills).
-- **Repo-specific decisions:** `DECISIONS.md` (D-001–D-033).
+- **Repo-specific decisions:** `DECISIONS.md` (D-001–D-040).
 
 ## Repo conventions (quick card)
 
