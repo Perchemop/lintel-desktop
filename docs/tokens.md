@@ -1,6 +1,6 @@
 # Token usage ledger (guide §24.1)
 
-**Measured 2026-11-19 and 2026-11-29 from the OpenCode session ledger**
+**Measured 2026-11-19, 2026-11-29 and 2026-12-20 from the OpenCode session ledger**
 (`opencode.db`, `session_v2`), superseding the earlier 5,000-per-release
 placeholder estimates. Historical release notes published before the first
 measurement cite the estimates; the measured figures below are the
@@ -40,6 +40,8 @@ separated retroactively.
 | v0.19.0  | 2026-11-19 | 1,353,455           | 1,207,272,961     | Snaps, sheets & full keyboard reach          |
 | v0.20.0  | 2026-11-22 | 29,514,710          | 1,236,787,671     | Design-system extensions, kittest evidence   |
 | v0.22.0  | 2026-11-28 | 59,572,709          | 1,296,360,380     | Workbench shell & themes (measured 2026-11-29; v0.20.1/v0.21.0 were never tagged, so their windows fold into v0.22.0) |
+| v0.22.1  | 2026-12-01 | 265,027             | 1,296,625,407     | Settings persistence & system tray (measured 2026-12-20 from opencode.db session ledger) |
+| v1.0.0   | 2026-12-02 | 70,909,307          | 1,367,534,714     | 1.0.0 stabilization (measured 2026-12-20; window includes general suite sessions in the same working directory per the counting definition) |
 
 Same-day windows: multiple tags landed on one day, so sessions that day are
 assigned to the first tag; later same-day releases show 0 rather than
@@ -48,7 +50,7 @@ double-counting.
 ## Build-time extract for the in-app popup
 
 ```json
-{"current_version": "0.22.0", "releases": [
+{"current_version": "1.0.0", "releases": [
   {"version": "0.1.0", "date": "2026-11-04", "tokens_this": 610929565, "tokens_cumulative": 610929565},
   {"version": "0.2.0", "date": "2026-11-05", "tokens_this": 70213294, "tokens_cumulative": 681142859},
   {"version": "0.5.0", "date": "2026-11-06", "tokens_this": 205358, "tokens_cumulative": 681348217},
@@ -62,6 +64,8 @@ double-counting.
   {"version": "0.18.0", "date": "2026-11-18", "tokens_this": 7394424, "tokens_cumulative": 1205919506},
   {"version": "0.19.0", "date": "2026-11-19", "tokens_this": 1353455, "tokens_cumulative": 1207272961},
   {"version": "0.20.0", "date": "2026-11-22", "tokens_this": 29514710, "tokens_cumulative": 1236787671},
-  {"version": "0.22.0", "date": "2026-11-28", "tokens_this": 59572709, "tokens_cumulative": 1296360380}
+  {"version": "0.22.0", "date": "2026-11-28", "tokens_this": 59572709, "tokens_cumulative": 1296360380},
+  {"version": "0.22.1", "date": "2026-12-01", "tokens_this": 265027, "tokens_cumulative": 1296625407},
+  {"version": "1.0.0", "date": "2026-12-02", "tokens_this": 70909307, "tokens_cumulative": 1367534714}
 ]}
 ```
