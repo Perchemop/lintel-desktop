@@ -35,10 +35,12 @@ pub mod units;
 pub mod viewport;
 pub mod wall;
 
-pub use block::{BlockDef, BlockEntity, BlockId, BlockInstance};
+pub use block::{
+    BlockDef, BlockEntity, BlockId, BlockInstance, BlockParameter, GripDef, ParameterKind,
+};
 pub use command::{Applied, Command};
 pub use constraint::{
-    Constraint, ResolvedConstraint, apply_constraints_to_anchors, solve_constraints,
+    apply_constraints_to_anchors, solve_constraints, Constraint, ResolvedConstraint,
 };
 pub use construction::{ConstructionEntity, ConstructionKind};
 pub use dimension::{Dimension, DimensionAnchor, DimensionKind};
@@ -59,7 +61,7 @@ pub use measurements::{LevelTotals, Measurements, ProjectTotals};
 pub use project::Project;
 pub use room::Room;
 pub use schedule::ScheduleRow;
-pub use selection::{EntityType, Selection, SelectionFilter, SelectionMode, select};
+pub use selection::{select, EntityType, Selection, SelectionFilter, SelectionMode};
 pub use title_block::TitleBlock;
-pub use units::{UnitSystem, format_area};
+pub use units::{format_area, UnitSystem};
 pub use viewport::Viewport;

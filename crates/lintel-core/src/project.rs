@@ -288,6 +288,7 @@ impl Project {
             }
 
             validate_constraints(level)?;
+            validate_blocks(level)?;
 
             // Openings on one wall may sit side by side with zero gap, but may
             // never overlap each other.
@@ -346,6 +347,42 @@ impl Project {
 /// same kind may pin the same dimension.
 fn validate_constraints(level: &Level) -> Result<(), CoreError> {
     crate::constraint::validate_constraints(level)
+}
+
+/// Check one level's blocks (T-228 P1): every definition must be valid on its
+/// own, and every instance must carry exactly one value per declared
+/// parameter, each finite and inside its parameter's `[min, max]` range.
+fn validate_blocks(level: &Level) -> Result<(), CoreError> {
+    for definition in &level.block_defs {
+        definition
+            .validate()
+            .map_err(|error| CoreError::InvalidProject(format!("{}: {}", definition.id, error)))?;
+    }
+    for instance in &level.block_instances {
+        let definition = level.block_def(instance.block_id).ok_or_else(|| {
+            CoreError::InvalidProject(format!(
+                "block instance {} draws from {}, which is missing",
+                instance.id, instance.block_id
+            ))
+        })?;
+        if instance.parameter_values.len() != definition.parameters.len() {
+            return Err(CoreError::InvalidProject(format!(
+                "block instance {} has {} parameter values but its definition declares {}",
+                instance.id,
+                instance.parameter_values.len(),
+                definition.parameters.len()
+            )));
+        }
+        for (parameter, value) in definition.parameters.iter().zip(&instance.parameter_values) {
+            if !value.is_finite() || *value < parameter.min || *value > parameter.max {
+                return Err(CoreError::InvalidProject(format!(
+                    "block instance {} holds an out-of-range value for parameter \"{}\"",
+                    instance.id, parameter.name
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -649,11 +686,9 @@ mod tests {
         );
         project.viewports.push(viewport);
         let error = project.validate().expect_err("dangling level");
-        assert!(
-            error
-                .to_string()
-                .contains("which this project does not have")
-        );
+        assert!(error
+            .to_string()
+            .contains("which this project does not have"));
     }
 
     #[test]
@@ -827,6 +862,115 @@ mod tests {
             .constraints
             .push(Constraint::EqualLength { a: dim_a, b: dim_b });
 
+        assert!(project.validate().is_ok());
+    }
+
+    // T-228 P1: block parameter model validation on load
+
+    fn project_with_parametric_block() -> Project {
+        use crate::block::{BlockDef, BlockInstance, BlockParameter};
+        let mut project = Project::new(UNTITLED, 1_760_000_000);
+        let level = project.active_level_mut().expect("level");
+        level.block_defs.push(
+            BlockDef::new(crate::block::BlockId(1), "Door").add_parameter(BlockParameter::linear(
+                1, "width", 900.0, 600.0, 1200.0, 50.0,
+            )),
+        );
+        level.block_instances.push(BlockInstance::new(
+            crate::block::BlockId(1),
+            Point2::new(100.0, 200.0),
+        ));
+        level.block_instances[0].parameter_values = vec![900.0];
+        drop(level);
+        project
+    }
+
+    #[test]
+    fn a_parametric_block_project_validates() {
+        let project = project_with_parametric_block();
+        assert!(project.validate().is_ok());
+    }
+
+    #[test]
+    fn validation_catches_a_missing_parameter_value_slot() {
+        let mut project = project_with_parametric_block();
+        project.active_level_mut().expect("level").block_instances[0].parameter_values = vec![];
+        let error = project.validate().expect_err("slot count mismatch");
+        assert!(error.to_string().contains("parameter values"));
+    }
+
+    #[test]
+    fn validation_catches_an_out_of_range_parameter_value() {
+        let mut project = project_with_parametric_block();
+        project.active_level_mut().expect("level").block_instances[0].parameter_values =
+            vec![1300.0];
+        let error = project.validate().expect_err("above max");
+        assert!(error.to_string().contains("out-of-range"));
+    }
+
+    #[test]
+    fn validation_catches_a_non_finite_parameter_value() {
+        let mut project = project_with_parametric_block();
+        project.active_level_mut().expect("level").block_instances[0].parameter_values =
+            vec![f64::NAN];
+        let error = project.validate().expect_err("NaN");
+        assert!(error.to_string().contains("out-of-range"));
+    }
+
+    #[test]
+    fn validation_catches_an_instance_whole_definition_is_missing() {
+        let mut project = project_with_parametric_block();
+        project
+            .active_level_mut()
+            .expect("level")
+            .block_defs
+            .clear();
+        let error = project.validate().expect_err("orphan instance");
+        assert!(error.to_string().contains("which is missing"));
+    }
+
+    #[test]
+    fn validation_catches_an_invalid_parameter_declaration() {
+        let mut project = project_with_parametric_block();
+        project.active_level_mut().expect("level").block_defs[0].parameters[0].name = "   ".into();
+        let error = project.validate().expect_err("blank name");
+        assert!(error.to_string().contains("needs a name"));
+    }
+
+    #[test]
+    fn a_pre_v120_project_file_still_validates() {
+        // The old file has no parameter fields at all: definitions and
+        // instances load with empty lists and validate cleanly (R3).
+        let json = r#"{
+            "format_version": 1,
+            "name": "Old plan",
+            "units": "Metric",
+            "levels": [{
+                "id": 1,
+                "name": "Level 0",
+                "elevation": 0.0,
+                "walls": [],
+                "openings": [],
+                "block_defs": [{
+                    "id": 1,
+                    "name": "Door",
+                    "entities": []
+                }],
+                "block_instances": [{
+                    "id": 2,
+                    "block_id": 1,
+                    "param": {"x": 100.0, "y": 200.0},
+                    "rotation": 0.0,
+                    "flipped": false
+                }]
+            }],
+            "active_level": 1,
+            "created_epoch_s": 0,
+            "modified_epoch_s": 0,
+            "notes": "",
+            "next_id": 3
+        }"#;
+        let project: Project = serde_json::from_str(json).expect("old project loads");
         assert!(project.validate().is_ok());
     }
 }

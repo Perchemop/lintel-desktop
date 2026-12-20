@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::block::{BlockDef, BlockId, BlockInstance};
+use crate::block::{BlockDef, BlockId, BlockInstance, BlockParameter};
 use crate::constraint::Constraint;
 use crate::construction::{ConstructionEntity, ConstructionKind};
 use crate::dimension::{Dimension, DimensionAnchor, DimensionKind, MAX_LABEL_PRECISION};
@@ -15,22 +15,22 @@ use crate::geom::{Bounds, Point2};
 use crate::ids::{
     ConstructionId, DimensionId, LabelId, LayerGroupId, LayerId, LevelId, OpeningId, WallId,
 };
-use crate::label::{MAX_LABEL_HEIGHT_MM, MIN_LABEL_HEIGHT_MM, PlanLabel};
+use crate::label::{PlanLabel, MAX_LABEL_HEIGHT_MM, MIN_LABEL_HEIGHT_MM};
 use crate::layer::{
-    EntitySelector, Layer, LayerProperty, Linetype, MAX_LAYER_NAME_CHARS, MAX_LINEWEIGHT_MM,
-    MIN_LINEWEIGHT_MM, Rgb,
+    EntitySelector, Layer, LayerProperty, Linetype, Rgb, MAX_LAYER_NAME_CHARS, MAX_LINEWEIGHT_MM,
+    MIN_LINEWEIGHT_MM,
 };
 use crate::level::Level;
 use crate::opening::{
-    MAX_OPENING_HEIGHT, MAX_OPENING_WIDTH, MIN_OPENING_HEIGHT, MIN_OPENING_WIDTH, Opening,
-    OpeningKind,
+    Opening, OpeningKind, MAX_OPENING_HEIGHT, MAX_OPENING_WIDTH, MIN_OPENING_HEIGHT,
+    MIN_OPENING_WIDTH,
 };
 use crate::project::Project;
 use crate::title_block::TitleBlock;
 use crate::units::UnitSystem;
-use crate::viewport::{MAX_CAPTION_CHARS, Viewport};
+use crate::viewport::{Viewport, MAX_CAPTION_CHARS};
 use crate::wall::{
-    MAX_WALL_HEIGHT, MAX_WALL_THICKNESS, MIN_WALL_HEIGHT, MIN_WALL_LENGTH, MIN_WALL_THICKNESS, Wall,
+    Wall, MAX_WALL_HEIGHT, MAX_WALL_THICKNESS, MIN_WALL_HEIGHT, MIN_WALL_LENGTH, MIN_WALL_THICKNESS,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -288,6 +288,19 @@ pub enum Command {
     ReleaseBlockInstanceGrip {
         block_instance_id: BlockId,
     },
+    AddBlockParameter {
+        block_id: BlockId,
+        parameter: BlockParameter,
+    },
+    RemoveBlockParameter {
+        block_id: BlockId,
+        parameter_id: u32,
+    },
+    SetInstanceParameter {
+        block_instance_id: BlockId,
+        parameter_id: u32,
+        value: f64,
+    },
 }
 
 /// What a successful command created, so the UI can select it.
@@ -513,6 +526,19 @@ pub(crate) fn apply_command(project: &mut Project, command: Command) -> Result<A
         Command::ReleaseBlockInstanceGrip { block_instance_id } => {
             release_block_instance_grip(project, block_instance_id)
         }
+        Command::AddBlockParameter {
+            block_id,
+            parameter,
+        } => add_block_parameter(project, block_id, parameter),
+        Command::RemoveBlockParameter {
+            block_id,
+            parameter_id,
+        } => remove_block_parameter(project, block_id, parameter_id),
+        Command::SetInstanceParameter {
+            block_instance_id,
+            parameter_id,
+            value,
+        } => set_instance_parameter(project, block_instance_id, parameter_id, value),
         Command::CreateConstruction { kind } => create_construction(project, kind),
         Command::DeleteConstruction { id } => delete_construction(project, id),
         Command::SetConstructionVisible { id, visible } => {
@@ -1522,6 +1548,8 @@ fn add_block_instance(
     let id = BlockId(project.allocate_id() as u32);
     let mut instance = BlockInstance::new(block_id, position);
     instance.id = id;
+    let definition = level.block_def(block_id).expect("checked above");
+    instance.sync_parameter_values(definition)?;
     let level = active_level_mut(project)?;
     level.block_instances.push(instance);
     Ok(Applied {
@@ -1634,6 +1662,142 @@ fn release_block_instance_grip(project: &mut Project, id: BlockId) -> Result<App
     level.release_block_instance_grip(id)?;
     Ok(Applied {
         block_instance: Some(id),
+        ..Applied::default()
+    })
+}
+
+/// Declare a parameter on a definition (T-228 P1). The name must be unique
+/// within the definition (case-insensitive), the parameter must pass its own
+/// rules, and every instance of the definition gains the default value in the
+/// new positional slot.
+fn add_block_parameter(
+    project: &mut Project,
+    block_id: BlockId,
+    mut parameter: BlockParameter,
+) -> Result<Applied, CoreError> {
+    parameter.name = parameter.name.trim().to_string();
+    parameter.validate()?;
+    {
+        let level = active_level(project)?;
+        let definition = level
+            .block_def(block_id)
+            .ok_or(CoreError::BlockDefNotFound(block_id))?;
+        if definition
+            .parameters
+            .iter()
+            .any(|p| p.name.eq_ignore_ascii_case(&parameter.name))
+        {
+            return Err(CoreError::invalid(format!(
+                "a parameter named \"{}\" already exists",
+                parameter.name
+            )));
+        }
+        if definition.parameters.iter().any(|p| p.id == parameter.id) {
+            return Err(CoreError::invalid(format!(
+                "parameter #{} already exists",
+                parameter.id
+            )));
+        }
+    }
+    let level = active_level_mut(project)?;
+    let definition = level.block_def_mut(block_id).expect("checked above");
+    let new_default = parameter.default;
+    definition.parameters.push(parameter);
+    // Keep every instance's existing values and append the new parameter's
+    // default in its slot, so editing one instance never resets the others.
+    for instance in level.block_instances_of_def_mut(block_id) {
+        instance.parameter_values.push(new_default);
+    }
+    Ok(Applied::default())
+}
+
+/// Remove a parameter from a definition. The value slots of every instance of
+/// the definition shrink with it, keeping the positional mapping intact; the
+/// definition cannot be removed while instances remain (existing rule).
+fn remove_block_parameter(
+    project: &mut Project,
+    block_id: BlockId,
+    parameter_id: u32,
+) -> Result<Applied, CoreError> {
+    let index = {
+        let level = active_level(project)?;
+        let definition = level
+            .block_def(block_id)
+            .ok_or(CoreError::BlockDefNotFound(block_id))?;
+        definition
+            .parameters
+            .iter()
+            .position(|p| p.id == parameter_id)
+            .ok_or_else(|| {
+                CoreError::invalid(format!(
+                    "block {} has no parameter #{}",
+                    block_id, parameter_id
+                ))
+            })?
+    };
+    let level = active_level_mut(project)?;
+    let definition = level.block_def_mut(block_id).expect("checked above");
+    definition.parameters.remove(index);
+    for instance in level.block_instances_of_def_mut(block_id) {
+        if index < instance.parameter_values.len() {
+            instance.parameter_values.remove(index);
+        }
+    }
+    Ok(Applied::default())
+}
+
+/// Set one instance's parameter value. The value must be finite, land on the
+/// parameter's step grid measured from `min`, and stay inside `[min, max]`;
+/// a rejected set leaves the instance as it was.
+fn set_instance_parameter(
+    project: &mut Project,
+    block_instance_id: BlockId,
+    parameter_id: u32,
+    value: f64,
+) -> Result<Applied, CoreError> {
+    if !value.is_finite() {
+        return Err(CoreError::invalid("a block parameter needs a finite value"));
+    }
+    let index = {
+        let level = active_level(project)?;
+        let instance = level
+            .block_instance(block_instance_id)
+            .ok_or(CoreError::BlockInstanceNotFound(block_instance_id))?;
+        let definition = level
+            .block_def(instance.block_id)
+            .ok_or(CoreError::BlockDefNotFound(instance.block_id))?;
+        let position = definition
+            .parameters
+            .iter()
+            .position(|p| p.id == parameter_id)
+            .ok_or_else(|| {
+                CoreError::invalid(format!(
+                    "block {} has no parameter #{}",
+                    instance.block_id, parameter_id
+                ))
+            })?;
+        let parameter = &definition.parameters[position];
+        if value < parameter.min || value > parameter.max {
+            return Err(CoreError::invalid(format!(
+                "parameter \"{}\" must be between {} and {} (received {})",
+                parameter.name, parameter.min, parameter.max, value
+            )));
+        }
+        if !parameter.on_step(value) {
+            return Err(CoreError::invalid(format!(
+                "parameter \"{}\" must land on its {} mm step grid",
+                parameter.name, parameter.step
+            )));
+        }
+        position
+    };
+    let level = active_level_mut(project)?;
+    let instance = level
+        .block_instance_mut(block_instance_id)
+        .expect("checked above");
+    instance.set_parameter_value(index, value)?;
+    Ok(Applied {
+        block_instance: Some(block_instance_id),
         ..Applied::default()
     })
 }
@@ -1850,13 +2014,11 @@ mod tests {
         let mut project = empty_project();
         let id = place_horizontal(&mut project);
         assert_eq!(project.dimension_count(), 1);
-        assert!(
-            project
-                .active_level()
-                .expect("level")
-                .dimension(id)
-                .is_some()
-        );
+        assert!(project
+            .active_level()
+            .expect("level")
+            .dimension(id)
+            .is_some());
     }
 
     #[test]
@@ -1976,14 +2138,12 @@ mod tests {
         assert_eq!(document.project().dimension_count(), 0);
         assert!(document.redo(1_760_000_300));
         assert_eq!(document.project().dimension_count(), 1);
-        assert!(
-            document
-                .project()
-                .active_level()
-                .expect("level")
-                .dimension(id)
-                .is_some()
-        );
+        assert!(document
+            .project()
+            .active_level()
+            .expect("level")
+            .dimension(id)
+            .is_some());
     }
 
     #[test]
@@ -2683,32 +2843,26 @@ mod tests {
         document
             .apply(Command::DeleteLabel { id }, 1_760_000_200)
             .expect("delete label");
-        assert!(
-            document
-                .project()
-                .active_level()
-                .expect("level")
-                .label(id)
-                .is_none()
-        );
+        assert!(document
+            .project()
+            .active_level()
+            .expect("level")
+            .label(id)
+            .is_none());
         assert!(document.undo(1_760_000_300));
-        assert!(
-            document
-                .project()
-                .active_level()
-                .expect("level")
-                .label(id)
-                .is_some()
-        );
+        assert!(document
+            .project()
+            .active_level()
+            .expect("level")
+            .label(id)
+            .is_some());
         assert!(document.redo(1_760_000_400));
-        assert!(
-            document
-                .project()
-                .active_level()
-                .expect("level")
-                .label(id)
-                .is_none()
-        );
+        assert!(document
+            .project()
+            .active_level()
+            .expect("level")
+            .label(id)
+            .is_none());
     }
 
     fn add_layer(project: &mut Project, name: &str) -> LayerId {
@@ -2856,13 +3010,11 @@ mod tests {
             },
         )
         .expect("delete group");
-        assert!(
-            project
-                .active_level()
-                .expect("level")
-                .layer_group(group)
-                .is_none()
-        );
+        assert!(project
+            .active_level()
+            .expect("level")
+            .layer_group(group)
+            .is_none());
         let error = apply_command(
             &mut project,
             Command::DeleteLayerGroup {
@@ -2913,13 +3065,11 @@ mod tests {
             },
         )
         .expect("remove from group");
-        assert!(
-            project
-                .active_level()
-                .expect("level")
-                .layers_in_group(group)
-                .is_empty()
-        );
+        assert!(project
+            .active_level()
+            .expect("level")
+            .layers_in_group(group)
+            .is_empty());
 
         // The default layer may not be grouped.
         let error = apply_command(
@@ -3150,13 +3300,11 @@ mod tests {
         )
         .expect_err("default layer");
         assert!(matches!(error, CoreError::DefaultLayer));
-        assert!(
-            project
-                .active_level()
-                .expect("level")
-                .layer(LayerId::DEFAULT)
-                .is_some()
-        );
+        assert!(project
+            .active_level()
+            .expect("level")
+            .layer(LayerId::DEFAULT)
+            .is_some());
     }
 
     #[test]
@@ -3187,13 +3335,11 @@ mod tests {
         .expect("move the wall back");
         apply_command(&mut project, Command::DeleteLayer { layer_id: layer })
             .expect("now the layer is empty");
-        assert!(
-            project
-                .active_level()
-                .expect("level")
-                .layer(layer)
-                .is_none()
-        );
+        assert!(project
+            .active_level()
+            .expect("level")
+            .layer(layer)
+            .is_none());
     }
 
     #[test]
@@ -3459,13 +3605,11 @@ mod tests {
         )
         .expect_err("param out of range");
         assert!(error.to_string().contains("outside 0..1"));
-        assert!(
-            project
-                .active_level()
-                .expect("level")
-                .constraints
-                .is_empty()
-        );
+        assert!(project
+            .active_level()
+            .expect("level")
+            .constraints
+            .is_empty());
     }
 
     #[test]
@@ -3486,13 +3630,11 @@ mod tests {
         )
         .expect("add constraint");
         apply_command(&mut project, Command::RemoveConstraint { index: 0 }).expect("remove");
-        assert!(
-            project
-                .active_level()
-                .expect("level")
-                .constraints
-                .is_empty()
-        );
+        assert!(project
+            .active_level()
+            .expect("level")
+            .constraints
+            .is_empty());
         let error = apply_command(&mut project, Command::RemoveConstraint { index: 0 })
             .expect_err("out of bounds");
         assert!(error.to_string().contains("out of range"));
@@ -3552,14 +3694,12 @@ mod tests {
             1
         );
         assert!(document.undo(1_760_000_040));
-        assert!(
-            document
-                .project()
-                .active_level()
-                .expect("level")
-                .constraints
-                .is_empty()
-        );
+        assert!(document
+            .project()
+            .active_level()
+            .expect("level")
+            .constraints
+            .is_empty());
         assert!(document.redo(1_760_000_050));
         assert_eq!(
             document
@@ -3658,14 +3798,12 @@ mod tests {
         // Undo both
         assert!(document.undo(1_760_000_050));
         assert!(document.undo(1_760_000_060));
-        assert!(
-            document
-                .project()
-                .active_level()
-                .expect("level")
-                .constraints
-                .is_empty()
-        );
+        assert!(document
+            .project()
+            .active_level()
+            .expect("level")
+            .constraints
+            .is_empty());
 
         // Redo both - order matters
         assert!(document.redo(1_760_000_070));
@@ -3773,11 +3911,9 @@ mod tests {
         );
 
         // Remove first constraint (index 0)
-        assert!(
-            document
-                .apply(Command::RemoveConstraint { index: 0 }, 1_760_000_050)
-                .is_ok()
-        );
+        assert!(document
+            .apply(Command::RemoveConstraint { index: 0 }, 1_760_000_050)
+            .is_ok());
         assert_eq!(
             document
                 .project()
@@ -4191,13 +4327,11 @@ mod tests {
         )
         .expect_err("missing block");
         assert!(matches!(error, CoreError::BlockDefNotFound(_)));
-        assert!(
-            project
-                .active_level()
-                .expect("level")
-                .block_instances
-                .is_empty()
-        );
+        assert!(project
+            .active_level()
+            .expect("level")
+            .block_instances
+            .is_empty());
     }
 
     #[test]
@@ -4651,12 +4785,446 @@ mod tests {
             Command::FlipBlockInstance {
                 block_instance_id: BlockId(4),
             },
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: crate::block::BlockParameter::linear(
+                    1, "width", 900.0, 600.0, 1200.0, 50.0,
+                ),
+            },
+            Command::RemoveBlockParameter {
+                block_id: BlockId(1),
+                parameter_id: 1,
+            },
+            Command::SetInstanceParameter {
+                block_instance_id: BlockId(4),
+                parameter_id: 1,
+                value: 950.0,
+            },
         ];
         for command in commands {
             let json = serde_json::to_string(&command).expect("serialize");
             let back: Command = serde_json::from_str(&json).expect("deserialize");
             assert_eq!(back, command);
         }
+    }
+
+    // T-228 P1: core parameter model tests
+
+    fn width_parameter() -> crate::block::BlockParameter {
+        crate::block::BlockParameter::linear(1, "width", 900.0, 600.0, 1200.0, 50.0)
+    }
+
+    #[test]
+    fn add_block_parameter_appends_and_fills_instance_values() {
+        let mut project = empty_project();
+        let id = place_block_instance(&mut project);
+        apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: width_parameter(),
+            },
+        )
+        .expect("add parameter");
+        let level = project.active_level().expect("level");
+        let definition = level.block_def(BlockId(1)).expect("def");
+        assert_eq!(definition.parameters.len(), 1);
+        assert_eq!(definition.parameters[0].name, "width");
+        assert_eq!(
+            definition.parameters[0].kind,
+            crate::block::ParameterKind::Linear
+        );
+        let instance = level.block_instance(id).expect("instance");
+        assert_eq!(instance.parameter_values, vec![900.0]);
+        assert!(project.validate().is_ok());
+    }
+
+    #[test]
+    fn add_block_parameter_rejects_duplicate_names() {
+        let mut project = empty_project();
+        apply_command(&mut project, Command::AddBlockDef { block: block_def() }).expect("add def");
+        apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: width_parameter(),
+            },
+        )
+        .expect("first parameter");
+        let error = apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: crate::block::BlockParameter::linear(
+                    2, " WIDTH ", 800.0, 600.0, 1200.0, 50.0,
+                ),
+            },
+        )
+        .expect_err("duplicate name, different case");
+        assert!(error.to_string().contains("already exists"));
+        assert_eq!(
+            project
+                .active_level()
+                .expect("level")
+                .block_def(BlockId(1))
+                .expect("def")
+                .parameters
+                .len(),
+            1,
+            "the duplicate is not stored"
+        );
+    }
+
+    #[test]
+    fn add_block_parameter_rejects_duplicate_ids() {
+        let mut project = empty_project();
+        apply_command(&mut project, Command::AddBlockDef { block: block_def() }).expect("add def");
+        apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: width_parameter(),
+            },
+        )
+        .expect("first parameter");
+        let error = apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: crate::block::BlockParameter::linear(
+                    1, "height", 2100.0, 1000.0, 3000.0, 50.0,
+                ),
+            },
+        )
+        .expect_err("same id, new name");
+        assert!(error.to_string().contains("already exists"));
+    }
+
+    #[test]
+    fn add_block_parameter_rejects_an_invalid_parameter() {
+        let mut project = empty_project();
+        apply_command(&mut project, Command::AddBlockDef { block: block_def() }).expect("add def");
+        let error = apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: crate::block::BlockParameter::linear(
+                    1, "width", 900.0, 600.0, 1200.0, 0.0,
+                ),
+            },
+        )
+        .expect_err("zero step");
+        assert!(error.to_string().contains("step"));
+        let error = apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: crate::block::BlockParameter::linear(
+                    1, "width", 900.0, 1200.0, 600.0, 50.0,
+                ),
+            },
+        )
+        .expect_err("min above max");
+        assert!(error.to_string().contains("max"));
+        let error = apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: crate::block::BlockParameter::linear(
+                    1, "   ", 900.0, 600.0, 1200.0, 50.0,
+                ),
+            },
+        )
+        .expect_err("blank name");
+        assert!(error.to_string().contains("needs a name"));
+        assert!(
+            project
+                .active_level()
+                .expect("level")
+                .block_def(BlockId(1))
+                .expect("def")
+                .parameters
+                .is_empty(),
+            "nothing invalid was stored"
+        );
+    }
+
+    #[test]
+    fn add_block_parameter_on_missing_block_is_rejected() {
+        let mut project = empty_project();
+        let error = apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(99),
+                parameter: width_parameter(),
+            },
+        )
+        .expect_err("missing block");
+        assert!(matches!(error, CoreError::BlockDefNotFound(_)));
+    }
+
+    #[test]
+    fn remove_block_parameter_drops_the_value_slot() {
+        let mut project = empty_project();
+        let id = place_block_instance(&mut project);
+        apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: width_parameter(),
+            },
+        )
+        .expect("add parameter");
+        apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: crate::block::BlockParameter::linear(
+                    2, "height", 2100.0, 1000.0, 3000.0, 50.0,
+                ),
+            },
+        )
+        .expect("add second parameter");
+        apply_command(
+            &mut project,
+            Command::RemoveBlockParameter {
+                block_id: BlockId(1),
+                parameter_id: 1,
+            },
+        )
+        .expect("remove first parameter");
+        let level = project.active_level().expect("level");
+        let definition = level.block_def(BlockId(1)).expect("def");
+        assert_eq!(definition.parameters.len(), 1);
+        assert_eq!(definition.parameters[0].name, "height");
+        let instance = level.block_instance(id).expect("instance");
+        assert_eq!(
+            instance.parameter_values,
+            vec![2100.0],
+            "the value slot follows the parameter out"
+        );
+        assert!(project.validate().is_ok());
+
+        let error = apply_command(
+            &mut project,
+            Command::RemoveBlockParameter {
+                block_id: BlockId(1),
+                parameter_id: 1,
+            },
+        )
+        .expect_err("already gone");
+        assert!(error.to_string().contains("no parameter"));
+    }
+
+    #[test]
+    fn set_instance_parameter_updates_only_that_instance() {
+        let mut project = empty_project();
+        let first = place_block_instance(&mut project);
+        apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: width_parameter(),
+            },
+        )
+        .expect("add parameter");
+        apply_command(
+            &mut project,
+            Command::AddBlockInstance {
+                block_id: BlockId(1),
+                position: Point2::new(500.0, 600.0),
+            },
+        )
+        .expect("second instance");
+        let second = project
+            .active_level()
+            .expect("level")
+            .block_instances
+            .iter()
+            .find(|instance| instance.id != first)
+            .expect("second instance")
+            .id;
+
+        apply_command(
+            &mut project,
+            Command::SetInstanceParameter {
+                block_instance_id: first,
+                parameter_id: 1,
+                value: 1000.0,
+            },
+        )
+        .expect("set value");
+        let level = project.active_level().expect("level");
+        assert_eq!(
+            level.block_instance(first).expect("first").parameter_values,
+            vec![1000.0]
+        );
+        assert_eq!(
+            level
+                .block_instance(second)
+                .expect("second")
+                .parameter_values,
+            vec![900.0],
+            "the other instance keeps its own value"
+        );
+        assert!(project.validate().is_ok());
+    }
+
+    #[test]
+    fn set_instance_parameter_rejects_bad_values() {
+        let mut project = empty_project();
+        let id = place_block_instance(&mut project);
+        apply_command(
+            &mut project,
+            Command::AddBlockParameter {
+                block_id: BlockId(1),
+                parameter: width_parameter(),
+            },
+        )
+        .expect("add parameter");
+
+        let error = apply_command(
+            &mut project,
+            Command::SetInstanceParameter {
+                block_instance_id: id,
+                parameter_id: 1,
+                value: 1300.0,
+            },
+        )
+        .expect_err("above max");
+        assert!(error.to_string().contains("between"));
+
+        let error = apply_command(
+            &mut project,
+            Command::SetInstanceParameter {
+                block_instance_id: id,
+                parameter_id: 1,
+                value: 550.0,
+            },
+        )
+        .expect_err("below min");
+        assert!(error.to_string().contains("between"));
+
+        let error = apply_command(
+            &mut project,
+            Command::SetInstanceParameter {
+                block_instance_id: id,
+                parameter_id: 1,
+                value: 975.0,
+            },
+        )
+        .expect_err("off the 50 mm step grid");
+        assert!(error.to_string().contains("step grid"));
+
+        let error = apply_command(
+            &mut project,
+            Command::SetInstanceParameter {
+                block_instance_id: id,
+                parameter_id: 99,
+                value: 900.0,
+            },
+        )
+        .expect_err("unknown parameter");
+        assert!(error.to_string().contains("no parameter"));
+
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let error = apply_command(
+                &mut project,
+                Command::SetInstanceParameter {
+                    block_instance_id: id,
+                    parameter_id: 1,
+                    value: bad,
+                },
+            )
+            .expect_err("not finite");
+            assert!(error.to_string().contains("finite"));
+        }
+
+        let error = apply_command(
+            &mut project,
+            Command::SetInstanceParameter {
+                block_instance_id: BlockId(999),
+                parameter_id: 1,
+                value: 900.0,
+            },
+        )
+        .expect_err("missing instance");
+        assert!(matches!(error, CoreError::BlockInstanceNotFound(_)));
+
+        assert_eq!(
+            project
+                .active_level()
+                .expect("level")
+                .block_instance(id)
+                .expect("instance")
+                .parameter_values,
+            vec![900.0],
+            "every rejected set leaves the value alone"
+        );
+    }
+
+    #[test]
+    fn a_parameter_value_edit_can_be_undone_and_redone() {
+        use crate::document::Document;
+
+        let mut document = Document::new("Test plan", 1_760_000_000);
+        document
+            .apply(Command::AddBlockDef { block: block_def() }, 1_760_000_100)
+            .expect("add block def");
+        document
+            .apply(
+                Command::AddBlockParameter {
+                    block_id: BlockId(1),
+                    parameter: width_parameter(),
+                },
+                1_760_000_150,
+            )
+            .expect("add parameter");
+        document
+            .apply(
+                Command::AddBlockInstance {
+                    block_id: BlockId(1),
+                    position: Point2::new(100.0, 200.0),
+                },
+                1_760_000_200,
+            )
+            .expect("add instance");
+        let id = document
+            .project()
+            .active_level()
+            .expect("level")
+            .block_instances
+            .first()
+            .expect("instance")
+            .id;
+
+        document
+            .apply(
+                Command::SetInstanceParameter {
+                    block_instance_id: id,
+                    parameter_id: 1,
+                    value: 1100.0,
+                },
+                1_760_000_300,
+            )
+            .expect("set value");
+        assert_eq!(
+            instance_of(document.project(), id).parameter_values,
+            vec![1100.0]
+        );
+
+        assert!(document.undo(1_760_000_400));
+        assert_eq!(
+            instance_of(document.project(), id).parameter_values,
+            vec![900.0],
+            "undo restores the default"
+        );
+        assert!(document.redo(1_760_000_500));
+        assert_eq!(
+            instance_of(document.project(), id).parameter_values,
+            vec![1100.0],
+            "redo restores the edit"
+        );
     }
 
     // T-101: PerpendicularDistance Constraint Tests

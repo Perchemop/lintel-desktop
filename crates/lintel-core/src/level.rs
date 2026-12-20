@@ -492,10 +492,25 @@ impl Level {
         self.block_defs.iter().find(|d| d.id == id)
     }
 
+    /// The block definition with `id`, mutably, if this level holds it.
+    pub fn block_def_mut(&mut self, id: BlockId) -> Option<&mut BlockDef> {
+        self.block_defs.iter_mut().find(|d| d.id == id)
+    }
+
     /// Every instance that draws from `block_id`, in placement order.
     pub fn block_instances_of_def(&self, block_id: BlockId) -> Vec<&BlockInstance> {
         self.block_instances
             .iter()
+            .filter(|instance| instance.block_id == block_id)
+            .collect()
+    }
+
+    /// Every instance that draws from `block_id`, mutably, in placement
+    /// order. Used to keep instance parameter values in step with the
+    /// definition they draw from (T-228 P1).
+    pub fn block_instances_of_def_mut(&mut self, block_id: BlockId) -> Vec<&mut BlockInstance> {
+        self.block_instances
+            .iter_mut()
             .filter(|instance| instance.block_id == block_id)
             .collect()
     }
@@ -1223,11 +1238,9 @@ mod tests {
         assert!(level.layer_group_by_name("ARCHITECTURAL").is_some());
 
         // Duplicate names are rejected, blank names are rejected.
-        assert!(
-            level
-                .add_layer_group(LayerGroupId(2), "architectural")
-                .is_err()
-        );
+        assert!(level
+            .add_layer_group(LayerGroupId(2), "architectural")
+            .is_err());
         assert!(level.add_layer_group(LayerGroupId(2), "   ").is_err());
 
         level
@@ -1237,11 +1250,9 @@ mod tests {
             level.layer_group(LayerGroupId(1)).expect("group").name,
             "Architecture"
         );
-        assert!(
-            level
-                .rename_layer_group(LayerGroupId(9), "Missing")
-                .is_err()
-        );
+        assert!(level
+            .rename_layer_group(LayerGroupId(9), "Missing")
+            .is_err());
         assert!(level.rename_layer_group(LayerGroupId(1), "   ").is_err());
     }
 
