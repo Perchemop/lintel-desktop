@@ -226,6 +226,9 @@ impl LintelApp {
     }
 
     /// Collect a finished update check without blocking the UI thread.
+    // Consumed by app::shell::regions (T-005); the v0.22.0 workbench shell
+    // (main.rs) renders its own layout and does not poll the update channel.
+    #[allow(dead_code)]
     fn poll_update(&mut self) {
         let result = self.update_rx.as_ref().map(|rx| rx.try_recv());
         match result {
@@ -614,6 +617,9 @@ impl LintelApp {
     }
 
     /// Open or close the command palette, sharing one rule everywhere.
+    // Consumed by app::shell::regions (T-005); the v0.22.0 workbench shell
+    // (main.rs) toggles the palette through its own path.
+    #[allow(dead_code)]
     fn toggle_palette(&mut self) {
         if self.palette.is_open() {
             self.palette.close();

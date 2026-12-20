@@ -22,6 +22,10 @@ use lintel_core::{
 
 /// Transient drafts the Inspector keeps between frames (edits that are only
 /// committed when the user presses Apply / Add).
+// Reference inspector (T-208/T-222): several fields are only read by the
+// reference `inspector()` below, which the v0.22.0 workbench shell does not
+// render; they stay staged for the inspector's full shell adoption.
+#[allow(dead_code)]
 #[derive(Debug)]
 pub struct InspectorDraft {
     /// Name being typed for a new storey.
@@ -72,6 +76,9 @@ impl Default for InspectorDraft {
     }
 }
 
+// Reference inspector (T-208/T-222): consumed by `app::shell::regions` (T-005);
+// the v0.22.0 workbench shell (main.rs) renders its panel content directly.
+#[allow(dead_code)]
 pub fn inspector(
     ui: &mut egui::Ui,
     doc: &Document,
@@ -1001,6 +1008,8 @@ pub fn inspector(
         .or(viewports_cmd)
 }
 
+// Reference inspector field group (T-208/T-222); reached from `inspector()`.
+#[allow(dead_code)]
 fn wall_fields(ui: &mut egui::Ui, id: WallId, wall: &lintel_core::wall::Wall) -> Option<Command> {
     let mut command: Option<Command> = None;
     let mut thickness = wall.thickness;
@@ -1057,6 +1066,8 @@ fn wall_fields(ui: &mut egui::Ui, id: WallId, wall: &lintel_core::wall::Wall) ->
     command
 }
 
+// Reference inspector field group (T-208/T-222); reached from `inspector()`.
+#[allow(dead_code)]
 fn opening_fields(
     ui: &mut egui::Ui,
     doc: &Document,
@@ -1155,6 +1166,8 @@ fn opening_fields(
     command
 }
 
+// Reference inspector field group (T-208/T-222); reached from `inspector()`.
+#[allow(dead_code)]
 fn dimension_fields(
     ui: &mut egui::Ui,
     id: DimensionId,
@@ -1427,6 +1440,8 @@ fn dimension_fields(
     command
 }
 
+// Reference inspector field group (T-208/T-222); reached from `inspector()`.
+#[allow(dead_code)]
 fn label_fields(
     ui: &mut egui::Ui,
     id: LabelId,
@@ -1488,6 +1503,8 @@ fn label_fields(
     command
 }
 
+// Reference inspector field group (T-208/T-222); reached from `inspector()`.
+#[allow(dead_code)]
 fn block_instance_fields(
     ui: &mut egui::Ui,
     id: BlockId,
