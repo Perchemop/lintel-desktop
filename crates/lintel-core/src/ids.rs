@@ -45,6 +45,7 @@ id_type!(LevelId, "level #{}");
 id_type!(DimensionId, "dimension #{}");
 id_type!(LabelId, "label #{}");
 id_type!(LayerId, "layer #{}");
+id_type!(LayerGroupId, "layer group #{}");
 id_type!(ConstructionId, "construction #{}");
 
 impl LayerId {
@@ -106,6 +107,7 @@ mod tests {
         assert_eq!(DimensionId(5).to_string(), "dimension #5");
         assert_eq!(LabelId(9).to_string(), "label #9");
         assert_eq!(LayerId(2).to_string(), "layer #2");
+        assert_eq!(LayerGroupId(3).to_string(), "layer group #3");
         assert_eq!(ConstructionId(4).to_string(), "construction #4");
     }
 
@@ -136,6 +138,11 @@ mod tests {
         assert_eq!(json, "42");
         let back: LayerId = serde_json::from_str(&json).expect("deserialize");
         assert_eq!(back, LayerId(42));
+
+        let json = serde_json::to_string(&LayerGroupId(42)).expect("serialize");
+        assert_eq!(json, "42");
+        let back: LayerGroupId = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, LayerGroupId(42));
 
         let json = serde_json::to_string(&ConstructionId(42)).expect("serialize");
         assert_eq!(json, "42");

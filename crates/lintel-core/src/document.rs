@@ -41,6 +41,10 @@ impl Document {
         &self.project
     }
 
+    pub fn project_mut(&mut self) -> &mut Project {
+        &mut self.project
+    }
+
     pub fn apply(&mut self, command: Command, now_epoch_s: i64) -> Result<Applied, CoreError> {
         let mut candidate = self.project.clone();
         let applied = apply_command(&mut candidate, command)?;

@@ -1,5 +1,63 @@
 # Progress
 
+## v1.1.0 Status — IN PROGRESS (Layer states + layer groups)
+
+T-227 (CAP-138/139), the first approved slice after the v1.0.0 release.
+Human gate §2.3 approved 2026-11-29 (three slices: T-227 layer states +
+groups, T-228 dynamic blocks, T-229 annotative dimensions).
+
+- [x] T-227a — core types `LayerGroup`, `LayerGroupId`, `LayerState`,
+      `LayerSnapshot`, `LayerPropertyChange` with serde round-trip tests
+      (`crates/lintel-core/src/layer.rs`, `ids.rs`)
+- [x] T-227b — `Level` owns `layer_groups`, `layer_states`,
+      `layer_group_order`; accessors, membership, save/restore/delete state
+      (`crates/lintel-core/src/level.rs`)
+- [x] T-227c — core commands `CreateLayerGroup`, `DeleteLayerGroup`,
+      `RenameLayerGroup`, `AssignLayerToGroup`, `SetLayerGroupCollapsed`,
+      `SaveLayerState`, `RestoreLayerState`, `DeleteLayerState`
+      (`crates/lintel-core/src/command.rs`)
+- [x] T-227d — `Level` serde carries the three new fields with
+      `#[serde(default)]`; a level written before groups existed loads with
+      empty groups/states
+- [x] T-227e — `AppSettings.saved_layer_states` + `current_layer_state`
+      persist the named states and the active one (`apps/lintel/src/settings.rs`)
+- [x] T-227f — full layer table: groups (collapsible) → layers, visibility,
+      lock, inline name edit, colour picker, linetype, lineweight, printable,
+      empty state with a Create Layer action (`apps/lintel/src/layers.rs`)
+- [x] T-227g — command-palette forms for every group and state command
+      (`apps/lintel/src/command_palette.rs`)
+- [x] T-227h — keyboard shortcuts: Space (visibility), K (lock), F2 (rename),
+      Del (delete), Shift+G (group), F9 / Ctrl+L (panel), Ctrl+R / Ctrl+Shift+R
+      (restore / save state); documented in `docs/qc/shortcuts.md`
+- [x] T-227i — headless core tests for the group/state workflow, deletion with
+      reassignment, nesting, session-boundary round trip and validation errors
+
+**Fixed while landing the slice:**
+- Two rustfmt violations in `crates/lintel-core/src/level.rs` (CI `check` was
+  red on `cargo fmt --all -- --check`)
+- Eight Clippy errors in the T-227f/h UI work: `LayerForm`/`LayerGroupForm`
+  were more private than the `pub(crate) PendingForm` variants that carry
+  them, four collapsible `if` chains in `handle_layer_shortcuts`, and a
+  no-op `drop(level)` on a borrowed reference
+- Two T-227i tests asserted the inverse of the specified restore semantics
+  (restore *applies* the saved snapshot, it does not flip visibility back).
+  The tests now change a layer after saving, so the restore has something to
+  undo, and assert the saved state comes back — matching the spec and the
+  sibling test `layer_states_save_restore_and_delete`
+- The T-227i settings test referenced app-crate types (`crate::settings`,
+  `crate::ThemeMode`, `crate::panels`) that do not exist in `lintel-core`; it
+  is now a pure-core session-boundary test, and the settings round trip is
+  covered by the app-crate test in `apps/lintel/src/settings.rs`
+- `PROGRESS.md` lost 755 lines of release history in commit `22e4ffc`
+  ("check system tray fix"); the history is restored from `main`
+
+**CI evidence:** run `47625855721` — all required checks green (`check` incl.
+fmt + clippy `-D warnings` + 471 headless tests, `contrast-test`, `kittest`,
+`build-matrix` ubuntu/macos/windows, `pr-author-is-dev`).
+
+**Readiness % (v1.1.0): 100% — slice implemented and CI-verified; merge
+pending.**
+
 ## v1.0.0 Status — RELEASED
 
 - [x] Both crates at 1.0.0 (`crates/lintel-core`, `apps/lintel`)

@@ -35,8 +35,27 @@ Generated from code on 2026-11-19 (`apps/lintel/src/main.rs` keyboard block and
 | F7 | Toggle grid | main.rs keyboard block |
 | F8 | Toggle ortho | main.rs keyboard block |
 | R | Release notes | main.rs keyboard block |
+| F9 | Toggle Layers panel | main.rs keyboard block |
+| Ctrl+L | Show Layers panel | main.rs keyboard block |
+| Ctrl+R | Restore layer state (palette form) | main.rs keyboard block |
+| Ctrl+Shift+R | Save layer state (palette form) | main.rs keyboard block |
 | Ctrl+U | Check for updates | main.rs keyboard block |
 | Ctrl+K | Command palette | main.rs ui() (global) |
+
+## Layers panel (T-227h) — act on the selected row; no selection = no-op
+
+These fire only while the Layers panel is rendered, inside the canvas
+keyboard scope (nothing else is being typed into). With no row selected the
+keys pass through to other handlers.
+
+| Key | Action | Where |
+|-----|--------|-------|
+| Space | Toggle visibility of the selected layer | apps/lintel/src/layers.rs `handle_layer_shortcuts` |
+| K | Toggle lock of the selected layer | apps/lintel/src/layers.rs `handle_layer_shortcuts` |
+| F2 | Rename the selected layer or group in place | apps/lintel/src/layers.rs `handle_layer_shortcuts` |
+| Del | Delete the selected row through the palette's pick-and-confirm form | apps/lintel/src/layers.rs `handle_layer_shortcuts` |
+| Shift+G | Group the selected layer under a fresh "Group N" | apps/lintel/src/layers.rs `handle_layer_shortcuts` |
+| Click | Select a row (name underlines when selected) | apps/lintel/src/layers.rs |
 
 ## Palette navigation
 

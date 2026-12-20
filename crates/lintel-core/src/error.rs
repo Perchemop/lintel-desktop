@@ -2,7 +2,9 @@
 //! that cannot be honoured returns one of these instead.
 
 use crate::block::BlockId;
-use crate::ids::{ConstructionId, DimensionId, LabelId, LayerId, LevelId, OpeningId, WallId};
+use crate::ids::{
+    ConstructionId, DimensionId, LabelId, LayerGroupId, LayerId, LevelId, OpeningId, WallId,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum CoreError {
@@ -18,6 +20,8 @@ pub enum CoreError {
     LevelNotFound(LevelId),
     #[error("{0} does not exist")]
     LayerNotFound(LayerId),
+    #[error("{0} does not exist")]
+    LayerGroupNotFound(LayerGroupId),
     #[error("{0} does not exist")]
     ConstructionNotFound(ConstructionId),
     #[error("{0} does not exist")]

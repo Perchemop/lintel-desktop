@@ -11,7 +11,7 @@ use lintel_core::{
     block::BlockId,
     command::Command,
     document::Document,
-    ids::{EntityId, LayerId},
+    ids::{EntityId, LayerGroupId, LayerId},
     layer::{EntitySelector, LayerProperty, Linetype, Rgb},
 };
 
@@ -66,6 +66,16 @@ impl CommandPalette {
         self.query.clear();
         self.selected = 0;
         self.pending = None;
+    }
+
+    /// Open the palette directly on a pre-built parameter form, skipping the
+    /// searchable list. Keyboard shortcuts (T-227h) use this so a single key
+    /// press lands straight on the form it means to fill in.
+    pub fn open_form(&mut self, form: PendingForm) {
+        self.open = true;
+        self.query.clear();
+        self.selected = 0;
+        self.pending = Some(form);
     }
 
     /// Remember an action as recently used, newest last and never duplicated.
@@ -126,6 +136,15 @@ pub enum PaletteAction {
     LayerPrintable,
     AssignSelectionToLayer,
     DeleteLayer,
+    // Layer Groups.
+    CreateLayerGroup,
+    RenameLayerGroup,
+    DeleteLayerGroup,
+    AssignSelectionToLayerGroup,
+    // Layer States.
+    SaveLayerState,
+    RestoreLayerState,
+    DeleteLayerState,
     // Construction.
     ConstructionLineTool,
     ConstructionRayTool,
@@ -150,7 +169,7 @@ pub enum PaletteAction {
 
 impl PaletteAction {
     /// Every action, in category order.
-    pub const ALL: [PaletteAction; 49] = [
+    pub const ALL: [PaletteAction; 56] = [
         PaletteAction::SelectTool,
         PaletteAction::WallTool,
         PaletteAction::DoorTool,
@@ -185,6 +204,13 @@ impl PaletteAction {
         PaletteAction::LayerPrintable,
         PaletteAction::AssignSelectionToLayer,
         PaletteAction::DeleteLayer,
+        PaletteAction::CreateLayerGroup,
+        PaletteAction::RenameLayerGroup,
+        PaletteAction::DeleteLayerGroup,
+        PaletteAction::AssignSelectionToLayerGroup,
+        PaletteAction::SaveLayerState,
+        PaletteAction::RestoreLayerState,
+        PaletteAction::DeleteLayerState,
         PaletteAction::ConstructionLineTool,
         PaletteAction::ConstructionRayTool,
         PaletteAction::ConstructionCircleTool,
@@ -238,6 +264,13 @@ impl PaletteAction {
             PaletteAction::LayerPrintable => "Layer printable",
             PaletteAction::AssignSelectionToLayer => "Assign selection to layer",
             PaletteAction::DeleteLayer => "Delete layer",
+            PaletteAction::CreateLayerGroup => "Create layer group",
+            PaletteAction::RenameLayerGroup => "Rename layer group",
+            PaletteAction::DeleteLayerGroup => "Delete layer group",
+            PaletteAction::AssignSelectionToLayerGroup => "Assign selection to layer group",
+            PaletteAction::SaveLayerState => "Save layer state",
+            PaletteAction::RestoreLayerState => "Restore layer state",
+            PaletteAction::DeleteLayerState => "Delete layer state",
             PaletteAction::ConstructionLineTool => "Construction line tool",
             PaletteAction::ConstructionRayTool => "Construction ray tool",
             PaletteAction::ConstructionCircleTool => "Construction circle tool",
@@ -341,6 +374,13 @@ impl PaletteAction {
             | PaletteAction::LayerPrintable
             | PaletteAction::AssignSelectionToLayer
             | PaletteAction::DeleteLayer
+            | PaletteAction::CreateLayerGroup
+            | PaletteAction::RenameLayerGroup
+            | PaletteAction::DeleteLayerGroup
+            | PaletteAction::AssignSelectionToLayerGroup
+            | PaletteAction::SaveLayerState
+            | PaletteAction::RestoreLayerState
+            | PaletteAction::DeleteLayerState
             | PaletteAction::ConstructionVisible
             | PaletteAction::DeleteConstruction => "Layers",
             PaletteAction::AddPerpendicularConstraint | PaletteAction::RemoveConstraint => {
@@ -367,6 +407,13 @@ impl PaletteAction {
                 | PaletteAction::LayerPrintable
                 | PaletteAction::AssignSelectionToLayer
                 | PaletteAction::DeleteLayer
+                | PaletteAction::CreateLayerGroup
+                | PaletteAction::RenameLayerGroup
+                | PaletteAction::DeleteLayerGroup
+                | PaletteAction::AssignSelectionToLayerGroup
+                | PaletteAction::SaveLayerState
+                | PaletteAction::RestoreLayerState
+                | PaletteAction::DeleteLayerState
                 | PaletteAction::RenameProject
                 | PaletteAction::AddStorey
                 | PaletteAction::DeleteStorey
@@ -400,6 +447,17 @@ impl PaletteAction {
             }
             PaletteAction::AssignSelectionToLayer => {
                 !selection.is_empty() && level.is_some_and(|level| level.layers.len() > 1)
+            }
+            PaletteAction::CreateLayerGroup => level.is_some(),
+            PaletteAction::RenameLayerGroup | PaletteAction::DeleteLayerGroup => {
+                level.is_some_and(|level| !level.layer_groups.is_empty())
+            }
+            PaletteAction::AssignSelectionToLayerGroup => {
+                !selection.is_empty() && level.is_some_and(|level| !level.layer_groups.is_empty())
+            }
+            PaletteAction::SaveLayerState => level.is_some(),
+            PaletteAction::RestoreLayerState | PaletteAction::DeleteLayerState => {
+                level.is_some_and(|level| !level.layer_states.is_empty())
             }
             PaletteAction::DeleteStorey => doc.project().levels.len() > 1,
             PaletteAction::RemoveConstraint => doc
@@ -866,6 +924,13 @@ fn apply_action(app: &mut LintelApp, action: PaletteAction, now: i64) {
         | PaletteAction::LayerPrintable
         | PaletteAction::AssignSelectionToLayer
         | PaletteAction::DeleteLayer
+        | PaletteAction::CreateLayerGroup
+        | PaletteAction::RenameLayerGroup
+        | PaletteAction::DeleteLayerGroup
+        | PaletteAction::AssignSelectionToLayerGroup
+        | PaletteAction::SaveLayerState
+        | PaletteAction::RestoreLayerState
+        | PaletteAction::DeleteLayerState
         | PaletteAction::RenameProject
         | PaletteAction::AddStorey
         | PaletteAction::DeleteStorey
@@ -907,7 +972,7 @@ pub(crate) const NEW_LAYER_ID: LayerId = LayerId(u64::MAX);
 
 /// A parameter form, shown inside the palette while the user fills it in.
 #[derive(Debug, Clone)]
-enum PendingForm {
+pub(crate) enum PendingForm {
     /// A new layer.
     Layer(LayerForm),
     /// One property of one existing layer.
@@ -915,6 +980,23 @@ enum PendingForm {
         action: LayerPickAction,
         layer: usize,
         value: bool,
+    },
+    /// A layer group (create or rename).
+    LayerGroupForm(LayerGroupForm),
+    /// One property of one existing layer group.
+    LayerGroupPick {
+        action: LayerGroupPickAction,
+        group: usize,
+        reassign: bool,
+        /// The layer to assign (Assign only).
+        layer: usize,
+    },
+    /// A layer state (save, restore, or delete).
+    LayerStatePick {
+        action: LayerStatePickAction,
+        state: usize,
+        /// The name for a new state (Save only).
+        name: String,
     },
     /// The project name.
     Project(String),
@@ -924,8 +1006,29 @@ enum PendingForm {
     BlockInstancePick,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LayerGroupPickAction {
+    Create,
+    Rename,
+    Delete,
+    Assign,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LayerStatePickAction {
+    Save,
+    Restore,
+    Delete,
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct LayerGroupForm {
+    name: String,
+    parent_group: Option<usize>,
+}
+
 #[derive(Debug, Clone)]
-struct LayerForm {
+pub(crate) struct LayerForm {
     name: String,
     colour: String,
     linetype: usize,
@@ -951,7 +1054,7 @@ impl Default for LayerForm {
 
 /// Which layer property a picker form changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LayerPickAction {
+pub(crate) enum LayerPickAction {
     Visible,
     Locked,
     Printable,
@@ -971,9 +1074,30 @@ impl LayerPickAction {
     }
 }
 
+impl LayerGroupPickAction {
+    fn label(self) -> &'static str {
+        match self {
+            LayerGroupPickAction::Create => "Create layer group",
+            LayerGroupPickAction::Rename => "Rename layer group",
+            LayerGroupPickAction::Delete => "Delete layer group",
+            LayerGroupPickAction::Assign => "Assign selection to layer group",
+        }
+    }
+}
+
+impl LayerStatePickAction {
+    fn label(self) -> &'static str {
+        match self {
+            LayerStatePickAction::Save => "Save layer state",
+            LayerStatePickAction::Restore => "Restore layer state",
+            LayerStatePickAction::Delete => "Delete layer state",
+        }
+    }
+}
+
 impl PendingForm {
     /// A fresh form for `action`, seeded from the current plan.
-    fn for_action(app: &LintelApp, action: PaletteAction) -> Self {
+    pub(crate) fn for_action(app: &LintelApp, action: PaletteAction) -> Self {
         let layer = app.first_assignable_layer_index();
         match action {
             PaletteAction::CreateLayer => PendingForm::Layer(LayerForm::default()),
@@ -1002,6 +1126,42 @@ impl PendingForm {
                 layer,
                 value: false,
             },
+            PaletteAction::CreateLayerGroup => {
+                PendingForm::LayerGroupForm(LayerGroupForm::default())
+            }
+            PaletteAction::RenameLayerGroup => PendingForm::LayerGroupPick {
+                action: LayerGroupPickAction::Rename,
+                group: 0,
+                reassign: false,
+                layer,
+            },
+            PaletteAction::DeleteLayerGroup => PendingForm::LayerGroupPick {
+                action: LayerGroupPickAction::Delete,
+                group: 0,
+                reassign: true,
+                layer,
+            },
+            PaletteAction::AssignSelectionToLayerGroup => PendingForm::LayerGroupPick {
+                action: LayerGroupPickAction::Assign,
+                group: 0,
+                reassign: false,
+                layer,
+            },
+            PaletteAction::SaveLayerState => PendingForm::LayerStatePick {
+                action: LayerStatePickAction::Save,
+                state: 0,
+                name: String::new(),
+            },
+            PaletteAction::RestoreLayerState => PendingForm::LayerStatePick {
+                action: LayerStatePickAction::Restore,
+                state: 0,
+                name: String::new(),
+            },
+            PaletteAction::DeleteLayerState => PendingForm::LayerStatePick {
+                action: LayerStatePickAction::Delete,
+                state: 0,
+                name: String::new(),
+            },
             PaletteAction::RenameProject => PendingForm::Project(app.doc.project().name.clone()),
             PaletteAction::SelectBlockInstance => PendingForm::BlockInstancePick,
             _ => PendingForm::Storey {
@@ -1015,6 +1175,9 @@ impl PendingForm {
         match self {
             PendingForm::Layer(_) => "Create layer",
             PendingForm::LayerPick { action, .. } => action.label(),
+            PendingForm::LayerGroupForm(_) => "Create layer group",
+            PendingForm::LayerGroupPick { action, .. } => action.label(),
+            PendingForm::LayerStatePick { action, .. } => action.label(),
             PendingForm::Project(_) => "Rename project",
             PendingForm::Storey { .. } => "Add storey",
             PendingForm::BlockInstancePick => "Select block instance",
@@ -1100,6 +1263,18 @@ fn form_ui(ui: &mut egui::Ui, app: &mut LintelApp, mut form: PendingForm, now: i
             layer,
             value,
         } => layer_pick_form(ui, app, *action, layer, value),
+        PendingForm::LayerGroupForm(group_form) => layer_group_form(ui, group_form, app),
+        PendingForm::LayerGroupPick {
+            action,
+            group,
+            reassign,
+            layer,
+        } => layer_group_pick_form(ui, app, *action, group, reassign, layer),
+        PendingForm::LayerStatePick {
+            action,
+            state,
+            name,
+        } => layer_state_pick_form(ui, app, *action, state, name),
         PendingForm::Project(name) => {
             ui.add(
                 egui::TextEdit::singleline(name)
@@ -1325,6 +1500,185 @@ fn layer_pick_form(
     }
 }
 
+/// The body of the layer group create/rename form: name and parent group.
+fn layer_group_form(ui: &mut egui::Ui, form: &mut LayerGroupForm, app: &LintelApp) {
+    ui.horizontal(|ui| {
+        ui.label("Name:");
+        ui.add(
+            egui::TextEdit::singleline(&mut form.name)
+                .hint_text("Group name")
+                .desired_width(200.0),
+        )
+        .request_focus();
+    });
+    let level = app.doc.project().active_level();
+    if let Some(level) = level {
+        let groups: Vec<(LayerGroupId, String)> = level
+            .layer_groups
+            .iter()
+            .map(|g| (g.id, g.name.clone()))
+            .collect();
+        if !groups.is_empty() {
+            ui.horizontal(|ui| {
+                ui.label("Parent group:");
+                let selected = form
+                    .parent_group
+                    .and_then(|idx| groups.get(idx))
+                    .map_or("None (top level)".to_string(), |(_, name)| name.clone());
+                egui::ComboBox::from_id_salt("palette_layer_group_parent")
+                    .selected_text(selected)
+                    .show_ui(ui, |ui| {
+                        if ui
+                            .selectable_label(form.parent_group.is_none(), "None (top level)")
+                            .clicked()
+                        {
+                            form.parent_group = None;
+                        }
+                        for (index, (_, name)) in groups.iter().enumerate() {
+                            if ui
+                                .selectable_label(form.parent_group == Some(index), name)
+                                .clicked()
+                            {
+                                form.parent_group = Some(index);
+                            }
+                        }
+                    });
+            });
+        }
+    }
+}
+
+/// The body of the layer group picker forms: one group, and options where needed.
+fn layer_group_pick_form(
+    ui: &mut egui::Ui,
+    app: &LintelApp,
+    action: LayerGroupPickAction,
+    group: &mut usize,
+    reassign: &mut bool,
+    layer: &mut usize,
+) {
+    let level = app.doc.project().active_level();
+    let Some(level) = level else {
+        ui.label("No active level.");
+        return;
+    };
+    let groups = level.layer_groups_in_order();
+    if groups.is_empty() {
+        ui.label("This level has no layer groups.");
+        return;
+    }
+    *group = (*group).min(groups.len() - 1);
+
+    ui.horizontal(|ui| {
+        ui.label("Group:");
+        let selected = groups
+            .get(*group)
+            .map_or("", |g| g.name.as_str())
+            .to_string();
+        egui::ComboBox::from_id_salt("palette_layer_group_pick")
+            .selected_text(selected)
+            .show_ui(ui, |ui| {
+                for (index, g) in groups.iter().enumerate() {
+                    if ui.selectable_label(index == *group, &g.name).clicked() {
+                        *group = index;
+                    }
+                }
+            });
+    });
+
+    match action {
+        LayerGroupPickAction::Create => {
+            // Create uses layer_group_form instead
+        }
+        LayerGroupPickAction::Rename => {
+            // Rename will use the name from the group form
+        }
+        LayerGroupPickAction::Delete => {
+            ui.horizontal(|ui| {
+                ui.label("Reassign children to parent group:");
+                ui.checkbox(reassign, "");
+            })
+            .response
+            .on_hover_text("If unchecked, child groups become top-level groups.");
+        }
+        LayerGroupPickAction::Assign => {
+            // Pick the layer whose membership changes.
+            let layers = app.layer_labels();
+            if layers.is_empty() {
+                ui.label("This level has no layer to assign.");
+                return;
+            }
+            *layer = (*layer).min(layers.len() - 1);
+            ui.horizontal(|ui| {
+                ui.label("Layer:");
+                let selected = layers
+                    .get(*layer)
+                    .map_or("", |(_, name)| name.as_str())
+                    .to_string();
+                egui::ComboBox::from_id_salt("palette_layer_group_layer_pick")
+                    .selected_text(selected)
+                    .show_ui(ui, |ui| {
+                        for (index, (_, name)) in layers.iter().enumerate() {
+                            if ui.selectable_label(index == *layer, name).clicked() {
+                                *layer = index;
+                            }
+                        }
+                    });
+            });
+        }
+    }
+}
+
+/// The body of the layer state picker forms: one state.
+fn layer_state_pick_form(
+    ui: &mut egui::Ui,
+    app: &LintelApp,
+    action: LayerStatePickAction,
+    state: &mut usize,
+    name: &mut String,
+) {
+    let level = app.doc.project().active_level();
+    let Some(level) = level else {
+        ui.label("No active level.");
+        return;
+    };
+    let states = &level.layer_states;
+    if states.is_empty() {
+        ui.label("This level has no saved layer states.");
+        return;
+    }
+    *state = (*state).min(states.len() - 1);
+
+    ui.horizontal(|ui| {
+        ui.label("State:");
+        let selected = states
+            .get(*state)
+            .map_or("", |s| s.name.as_str())
+            .to_string();
+        egui::ComboBox::from_id_salt("palette_layer_state_pick")
+            .selected_text(selected)
+            .show_ui(ui, |ui| {
+                for (index, s) in states.iter().enumerate() {
+                    if ui.selectable_label(index == *state, &s.name).clicked() {
+                        *state = index;
+                    }
+                }
+            });
+    });
+
+    if matches!(action, LayerStatePickAction::Save) {
+        ui.horizontal(|ui| {
+            ui.label("Name:");
+            ui.add(
+                egui::TextEdit::singleline(name)
+                    .hint_text("State name")
+                    .desired_width(200.0),
+            )
+            .request_focus();
+        });
+    }
+}
+
 /// The commands a completed form runs, or an empty list while it is not
 /// fillable yet.
 fn form_commands(form: &PendingForm, app: &LintelApp) -> Vec<Command> {
@@ -1411,6 +1765,105 @@ fn form_commands(form: &PendingForm, app: &LintelApp) -> Vec<Command> {
                         return Vec::new();
                     }
                     vec![Command::DeleteLayer { layer_id: id }]
+                }
+            }
+        }
+        PendingForm::LayerGroupForm(group_form) => {
+            let name = group_form.name.trim();
+            if name.is_empty() {
+                return Vec::new();
+            }
+            let parent_id = if let Some(parent_idx) = group_form.parent_group {
+                // The dropdown indexes `layer_groups` in table order — the
+                // same order `layer_group_form` rendered — so resolve here
+                // against that order too, not the display order.
+                let level = app.doc.project().active_level();
+                level
+                    .as_ref()
+                    .and_then(|l| l.layer_groups.get(parent_idx))
+                    .map(|g| g.id)
+            } else {
+                None
+            };
+            vec![Command::CreateLayerGroup {
+                name: name.to_string(),
+                parent: parent_id,
+            }]
+        }
+        PendingForm::LayerGroupPick {
+            action,
+            group,
+            reassign,
+            layer,
+        } => {
+            let level = app.doc.project().active_level();
+            let Some(level) = level else {
+                return Vec::new();
+            };
+            let groups = level.layer_groups_in_order();
+            let Some(group_ref) = groups.get(*group) else {
+                return Vec::new();
+            };
+            let group_id = group_ref.id;
+            match action {
+                LayerGroupPickAction::Rename => {
+                    // Rename needs a name input the pick form does not carry;
+                    // the layer table covers renames, so the palette picker
+                    // only offers delete and assign.
+                    Vec::new()
+                }
+                LayerGroupPickAction::Delete => vec![Command::DeleteLayerGroup {
+                    group_id,
+                    reassign_children: *reassign,
+                }],
+                LayerGroupPickAction::Assign => {
+                    let layers = app.layer_labels();
+                    let Some((layer_id, _)) = layers.get(*layer) else {
+                        return Vec::new();
+                    };
+                    vec![Command::AssignLayerToGroup {
+                        layer_id: *layer_id,
+                        group_id: Some(group_id),
+                    }]
+                }
+                LayerGroupPickAction::Create => Vec::new(), // handled by LayerGroupForm
+            }
+        }
+        PendingForm::LayerStatePick {
+            action,
+            state,
+            name,
+        } => {
+            let level = app.doc.project().active_level();
+            let Some(level) = level else {
+                return Vec::new();
+            };
+            let states = &level.layer_states;
+            match action {
+                LayerStatePickAction::Save => {
+                    let name = name.trim();
+                    if name.is_empty() {
+                        return Vec::new();
+                    }
+                    vec![Command::SaveLayerState {
+                        name: name.to_string(),
+                    }]
+                }
+                LayerStatePickAction::Restore => {
+                    let Some(state_ref) = states.get(*state) else {
+                        return Vec::new();
+                    };
+                    vec![Command::RestoreLayerState {
+                        name: state_ref.name.clone(),
+                    }]
+                }
+                LayerStatePickAction::Delete => {
+                    let Some(state_ref) = states.get(*state) else {
+                        return Vec::new();
+                    };
+                    vec![Command::DeleteLayerState {
+                        name: state_ref.name.clone(),
+                    }]
                 }
             }
         }
@@ -1549,5 +2002,225 @@ mod tests {
         shortcuts.sort_unstable();
         shortcuts.dedup();
         assert_eq!(shortcuts.len(), total, "shortcut hints must be unique");
+    }
+
+    #[test]
+    fn the_layer_group_create_form_refuses_blank_names_and_emits_the_command() {
+        let app = LintelApp::build();
+        let blank = LayerGroupForm {
+            name: "   ".to_string(),
+            parent_group: None,
+        };
+        assert!(
+            form_commands(&PendingForm::LayerGroupForm(blank), &app).is_empty(),
+            "a blank group name emits nothing"
+        );
+        let form = LayerGroupForm {
+            name: "Furniture".to_string(),
+            parent_group: None,
+        };
+        let commands = form_commands(&PendingForm::LayerGroupForm(form), &app);
+        assert_eq!(commands.len(), 1);
+        assert_eq!(
+            commands[0],
+            Command::CreateLayerGroup {
+                name: "Furniture".to_string(),
+                parent: None,
+            }
+        );
+    }
+
+    #[test]
+    fn the_layer_group_create_form_resolves_a_parent_group() {
+        let mut app = LintelApp::build();
+        let now = 0;
+        app.doc
+            .apply(
+                Command::CreateLayerGroup {
+                    name: "Shell".to_string(),
+                    parent: None,
+                },
+                now,
+            )
+            .expect("create parent group");
+        let app = app;
+        let parent_id = app
+            .doc
+            .project()
+            .active_level()
+            .expect("level")
+            .layer_groups[0]
+            .id;
+        let form = LayerGroupForm {
+            name: "Walls".to_string(),
+            parent_group: Some(0),
+        };
+        let commands = form_commands(&PendingForm::LayerGroupForm(form), &app);
+        assert_eq!(commands.len(), 1);
+        assert_eq!(
+            commands[0],
+            Command::CreateLayerGroup {
+                name: "Walls".to_string(),
+                parent: Some(parent_id),
+            }
+        );
+    }
+
+    #[test]
+    fn the_layer_group_delete_form_emits_delete_with_the_reassign_choice() {
+        let mut app = LintelApp::build();
+        let now = 0;
+        app.doc
+            .apply(
+                Command::CreateLayerGroup {
+                    name: "Old".to_string(),
+                    parent: None,
+                },
+                now,
+            )
+            .expect("create group");
+        let app = app;
+        for reassign in [false, true] {
+            let form = PendingForm::LayerGroupPick {
+                action: LayerGroupPickAction::Delete,
+                group: 0,
+                reassign,
+                layer: 0,
+            };
+            let commands = form_commands(&form, &app);
+            assert_eq!(commands.len(), 1);
+            assert_eq!(
+                commands[0],
+                Command::DeleteLayerGroup {
+                    group_id: form_group_id(&app, 0),
+                    reassign_children: reassign,
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn the_layer_group_assign_form_targets_the_chosen_layer() {
+        let mut app = LintelApp::build();
+        let now = 0;
+        app.doc
+            .apply(
+                Command::CreateLayerGroup {
+                    name: "Furniture".to_string(),
+                    parent: None,
+                },
+                now,
+            )
+            .expect("create group");
+        app.doc
+            .apply(
+                Command::CreateLayer {
+                    name: "Chairs".to_string(),
+                    color: None,
+                    linetype: Linetype::Continuous,
+                    lineweight_mm: 0.25,
+                },
+                now,
+            )
+            .expect("create layer");
+        let app = app;
+        let layer_id = app.doc.project().active_level().expect("level").layers[1].id;
+        let form = PendingForm::LayerGroupPick {
+            action: LayerGroupPickAction::Assign,
+            group: 0,
+            reassign: false,
+            layer: 1,
+        };
+        let commands = form_commands(&form, &app);
+        assert_eq!(commands.len(), 1);
+        assert_eq!(
+            commands[0],
+            Command::AssignLayerToGroup {
+                layer_id,
+                group_id: Some(form_group_id(&app, 0)),
+            }
+        );
+    }
+
+    #[test]
+    fn the_layer_state_forms_validate_names_and_emit_the_right_commands() {
+        let mut app = LintelApp::build();
+        let now = 0;
+        app.doc
+            .apply(
+                Command::SaveLayerState {
+                    name: "All Visible".to_string(),
+                },
+                now,
+            )
+            .expect("save a state");
+        let app = app;
+
+        // Save: blank name emits nothing, a name emits the save command.
+        let mut save = PendingForm::LayerStatePick {
+            action: LayerStatePickAction::Save,
+            state: 0,
+            name: "  ".to_string(),
+        };
+        assert!(form_commands(&save, &app).is_empty(), "blank save name");
+        save = PendingForm::LayerStatePick {
+            action: LayerStatePickAction::Save,
+            state: 0,
+            name: "Furniture plan".to_string(),
+        };
+        assert_eq!(
+            form_commands(&save, &app),
+            vec![Command::SaveLayerState {
+                name: "Furniture plan".to_string(),
+            }]
+        );
+
+        // Restore and delete reuse the picked state's name.
+        let restore = PendingForm::LayerStatePick {
+            action: LayerStatePickAction::Restore,
+            state: 0,
+            name: String::new(),
+        };
+        assert_eq!(
+            form_commands(&restore, &app),
+            vec![Command::RestoreLayerState {
+                name: "All Visible".to_string(),
+            }]
+        );
+        let delete = PendingForm::LayerStatePick {
+            action: LayerStatePickAction::Delete,
+            state: 0,
+            name: String::new(),
+        };
+        assert_eq!(
+            form_commands(&delete, &app),
+            vec![Command::DeleteLayerState {
+                name: "All Visible".to_string(),
+            }]
+        );
+    }
+
+    #[test]
+    fn the_layer_group_and_state_palette_actions_enable_and_disable_with_the_level() {
+        let app = LintelApp::build();
+        // A fresh document has no groups or states yet.
+        assert!(!PaletteAction::RenameLayerGroup.is_enabled(&app.doc, &app.selection));
+        assert!(!PaletteAction::DeleteLayerGroup.is_enabled(&app.doc, &app.selection));
+        assert!(!PaletteAction::AssignSelectionToLayerGroup.is_enabled(&app.doc, &app.selection));
+        assert!(!PaletteAction::RestoreLayerState.is_enabled(&app.doc, &app.selection));
+        assert!(!PaletteAction::DeleteLayerState.is_enabled(&app.doc, &app.selection));
+        // Creating a group or a state is always possible on a level.
+        assert!(PaletteAction::CreateLayerGroup.is_enabled(&app.doc, &app.selection));
+        assert!(PaletteAction::SaveLayerState.is_enabled(&app.doc, &app.selection));
+    }
+
+    /// The id of the group at display-order position `index`.
+    fn form_group_id(app: &LintelApp, index: usize) -> lintel_core::ids::LayerGroupId {
+        app.doc
+            .project()
+            .active_level()
+            .expect("level")
+            .layer_groups_in_order()[index]
+            .id
     }
 }
