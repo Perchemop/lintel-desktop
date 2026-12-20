@@ -5,6 +5,52 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased — v1.1.0 (Layer states + layer groups)
+
+### Summary
+The first feature slice after v1.0.0. Named layer states (save and restore a
+layer's visibility, lock, colour, linetype, lineweight and printable flag)
+and layer groups (collapsible, nestable, with layers assigned to them).
+Human gate §2.3 approved 2026-11-29.
+
+### Added
+- Named layer states: `LayerState`/`LayerSnapshot` core types, `Level`
+  accessors, and the `SaveLayerState` / `RestoreLayerState` /
+  `DeleteLayerState` commands. Restoring a state returns how many layers it
+  changed, so a caller can report or undo the change.
+- Layer groups: `LayerGroup`/`LayerGroupId` core types, `Level` ownership of
+  groups and display order, and the `CreateLayerGroup` /
+  `DeleteLayerGroup` / `RenameLayerGroup` / `AssignLayerToGroup` /
+  `SetLayerGroupCollapsed` commands. Deleting a group can reassign its
+  layers; nested groups move their layers to the parent.
+- Full layer table in the Layers panel: collapsible groups above their layers,
+  visibility and lock toggles, inline name editing (F2), a colour picker,
+  linetype and lineweight controls, a printable checkbox, and an empty state
+  with a "Create Layer" action.
+- Command-palette forms for every group and state command, each with a
+  validation message.
+- Panel-scoped keyboard shortcuts: Space (visibility), K (lock), F2 (rename),
+  Del (delete through the pick-and-confirm form), Shift+G (group the
+  selection), F9 / Ctrl+L (panel), Ctrl+R / Ctrl+Shift+R (restore / save
+  state). Documented in `docs/qc/shortcuts.md`.
+- Settings persistence: `AppSettings.saved_layer_states` and
+  `current_layer_state` survive a restart. The app restores the active state
+  on start and saves the current layer configuration on exit.
+- Headless core tests for the group/state workflow: full workflow, deletion
+  with reassignment, nested groups, save/load round trip, a session boundary
+  (write, re-read into a new instance, restore), and validation errors.
+
+### Fixed
+- Two rustfmt violations and eight Clippy errors in the layer panel and
+  command palette that kept the `check` job red.
+
+### Known limitations
+- Layer states are per level and per app; there is no import/export of
+  `.las` state files and no viewport-specific layer overrides (both deferred
+  in the spec).
+- A layer state restores layer properties only. Group membership and
+  collapsed state are not part of a snapshot.
+
 ## v1.0.0 — 2026-12-02
 
 ### Summary

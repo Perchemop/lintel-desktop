@@ -140,6 +140,15 @@ Maps user-facing capabilities to source, tests, and releases. Follows guide §11
 | R-19.6 | F7 toggles grid and F8 toggles ortho alongside G/O | CAP-134 | `main.rs` keyboard block; `docs/qc/shortcuts.md` (PR #61) | v0.19.0 |
 | R-19.7 | Keyboard-only block-instance selection via the Ctrl+K "Select block instance" pick form, matching canvas-click behaviour | CAP-135 | `command_palette.rs` palette action; `ACCESSIBILITY.md` keyboard path (PR #61) | v0.19.0 |
 
+### v1.1.0 Layer States + Layer Groups
+| Req ID | Description | CAP IDs | Tests | Release |
+|--------|-------------|---------|-------|---------|
+| R-20.1 | A named layer state captures every layer's properties and restores them, reporting how many layers changed | CAP-138 | `level::tests::layer_states_save_restore_and_delete`, `layer_groups_full_workflow`, `a_saved_layer_state_survives_a_session_boundary`; `command::tests::layer_state_commands_work` | v1.1.0 |
+| R-20.2 | Layer groups are created, renamed, deleted and ordered; deleting a group reassigns its layers and nested groups fall back to the parent | CAP-139 | `level::tests::layer_groups_are_created_found_and_renamed`, `layers_join_and_leave_groups`, `removing_a_group_reassigns_children_and_keeps_layers`, `delete_group_reassigns_to_parent_or_ungrouped`, `nested_layer_groups_work`, `layer_group_validation_errors` | v1.1.0 |
+| R-20.3 | The layer table shows collapsible groups above their layers with visibility, lock, name, colour, linetype, lineweight and printable controls | CAP-138, CAP-139 | `apps/lintel/src/layers.rs` (`layers_panel`, `handle_layer_shortcuts`); `egui_kittest` panel assertions | v1.1.0 |
+| R-20.4 | Layer states and the active state persist across app restarts | CAP-138 | `apps/lintel/src/settings.rs` settings round-trip test; `main.rs` start-restore and exit-save wiring | v1.1.0 |
+| R-20.5 | Levels and projects written before groups and states existed still load | CAP-138, CAP-139 | `level::tests::a_level_saved_before_groups_and_states_still_loads`, `groups_and_states_survive_a_save_and_load` | v1.1.0 |
+
 ## Suite Standards Compliance
 Guide §12.1 — Suite-wide standards:
 - Token ledger `docs/tokens.md` — **implemented** (CI-managed; updated on each tag).
