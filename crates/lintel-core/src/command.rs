@@ -1541,15 +1541,17 @@ fn add_block_instance(
             "a block instance needs a finite position",
         ));
     }
-    let level = active_level(project)?;
-    if level.block_def(block_id).is_none() {
+    if active_level(project)?.block_def(block_id).is_none() {
         return Err(CoreError::BlockDefNotFound(block_id));
     }
     let id = BlockId(project.allocate_id() as u32);
     let mut instance = BlockInstance::new(block_id, position);
     instance.id = id;
-    let definition = level.block_def(block_id).expect("checked above");
-    instance.sync_parameter_values(definition)?;
+    {
+        let level = active_level(project)?;
+        let definition = level.block_def(block_id).expect("checked above");
+        instance.sync_parameter_values(definition)?;
+    }
     let level = active_level_mut(project)?;
     level.block_instances.push(instance);
     Ok(Applied {

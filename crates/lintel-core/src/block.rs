@@ -210,7 +210,7 @@ impl BlockDef {
             return Err(CoreError::invalid("a block needs a name"));
         }
         let mut seen_ids = std::collections::HashSet::new();
-        let mut seen_names: Vec<String> = Vec::new();
+        let seen_names: Vec<String> = Vec::new();
         for parameter in &self.parameters {
             if !seen_ids.insert(parameter.id) {
                 return Err(CoreError::invalid(format!(
